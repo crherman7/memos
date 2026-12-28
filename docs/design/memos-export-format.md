@@ -355,3 +355,15 @@ one. Import now stores the entry's `filename` unchanged. Upload, replace, and re
 
 The storage location never takes such a name as written: when a filename would not pass the upload rule, the path
 segment built from it uses the same safe name as the archive's `attachments/{uid}/{safe_filename}` path.
+
+### 2026-12-28 (Unreleased): importing again recognizes earlier copies
+
+This extends steps 3 and 5 of the import semantics. A fresh UID for a memo or attachment whose UID someone else holds is
+no longer random: it is derived from the importing user's ID and the archive UID. Import looks the derived UID up for
+every memo the importer does not hold under the archive UID, even after that UID has become free, and treats their own
+memo found there as the record's existing memo, so the conflict policy applies and the plan counts it as `existing`. An
+attachment the memo already holds under its derived UID is not stored again. If another account holds the derived UID
+too, the UID is random, as is every memo UID that `DUPLICATE` creates for an existing memo.
+
+Why: with random UIDs, nothing linked a copy to its source, so importing the same archive again created every such memo
+again. Copies made by earlier releases are not recognized; importing their archive once more duplicates them.
