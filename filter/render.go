@@ -590,7 +590,42 @@ func (r *renderer) renderTextMatch(cond *TextMatchCondition) (renderResult, erro
 		value = strings.TrimRight(value, "\n")
 	}
 	pattern := likePattern(cond.Mode, value)
-	return renderResult{sql: r.foldedLike(column, pattern)}, nil
+	match := r.foldedLike(column, pattern)
+	if field.Markdown {
+		// The editor stores typed punctuation with backslash escapes, so match
+		// the text as shown as well as the source. The source match stays for
+		// backslashes that are shown, as in code.
+		shown := r.foldedLike(r.unescapeMarkdown(column), pattern)
+		match = fmt.Sprintf("(%s OR %s)", match, shown)
+	}
+	return renderResult{sql: match}, nil
+}
+
+// markdownEscapable holds the characters a CommonMark backslash escape can
+// precede, other than the backslash itself: the rest of ASCII punctuation.
+const markdownEscapable = "!\"#$%&'()*+,-./:;<=>?@[]^_`{|}~"
+
+// unescapeMarkdown renders colExpr with its CommonMark backslash escapes removed.
+func (r *renderer) unescapeMarkdown(colExpr string) string {
+	if r.dialect == DialectSQLite {
+		// Registered by the SQLite driver.
+		return fmt.Sprintf("memos_markdown_unescape(%s)", colExpr)
+	}
+	// MySQL and PostgreSQL regular expressions differ, so use plain REPLACE
+	// calls. The strings are bound so that no SQL literal holds a backslash.
+	// Escaped backslashes are set aside first, as U+0001, so that the one left
+	// behind does not escape the character after it.
+	const setAside = "\x01"
+	replace := func(expr, from, to string) string {
+		// addArg must be called in the order the placeholders appear.
+		fromArg := r.addArg(from)
+		return fmt.Sprintf("REPLACE(%s, %s, %s)", expr, fromArg, r.addArg(to))
+	}
+	expr := replace(colExpr, `\\`, setAside)
+	for _, char := range markdownEscapable {
+		expr = replace(expr, `\`+string(char), string(char))
+	}
+	return replace(expr, setAside, `\`)
 }
 
 // trimTrailingNewlines renders colExpr with its trailing newline characters removed.

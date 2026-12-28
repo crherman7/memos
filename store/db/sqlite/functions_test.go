@@ -36,3 +36,20 @@ func TestRegexpCacheStaysBounded(t *testing.T) {
 	regexpCache.Range(func(_, _ any) bool { count++; return true })
 	require.LessOrEqual(t, count, maxRegexpCacheEntries)
 }
+
+func TestUnescapeMarkdown(t *testing.T) {
+	for source, shown := range map[string]string{
+		``:                ``,
+		`plain`:           `plain`,
+		`\[urgent\]`:      `[urgent]`,
+		`x \<div> \~5`:    `x <div> ~5`,
+		`a \\[b`:          `a \[b`,
+		`a \\\[b`:         `a \[b`,
+		`\\\\[`:           `\\[`,
+		`C:\new\1 \ end\`: `C:\new\1 \ end\`,
+		`é\*é \é`:         `é*é \é`,
+		"\\!\\\"\\#\\$\\%\\&\\'\\(\\)\\*\\+\\,\\-\\.\\/\\:\\;\\<\\=\\>\\?\\@\\[\\]\\^\\_\\`\\{\\|\\}\\~": "!\"#$%&'()*+,-./:;<=>?@[]^_`{|}~",
+	} {
+		require.Equal(t, shown, unescapeMarkdown(source), source)
+	}
+}

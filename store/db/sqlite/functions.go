@@ -7,6 +7,7 @@ import (
 	"database/sql/driver"
 	"errors"
 	"regexp"
+	"strings"
 	"sync"
 	"sync/atomic"
 
@@ -44,6 +45,55 @@ func ensureUnicodeLowerRegistered() error {
 		})
 	})
 	return registerUnicodeLowerErr
+}
+
+var (
+	registerMarkdownUnescapeOnce sync.Once
+	registerMarkdownUnescapeErr  error
+)
+
+// ensureMarkdownUnescapeRegistered registers the memos_markdown_unescape custom
+// function, which content filters use to match text as a memo shows it.
+//
+// The function is registered once globally and is safe to call multiple times.
+func ensureMarkdownUnescapeRegistered() error {
+	registerMarkdownUnescapeOnce.Do(func() {
+		registerMarkdownUnescapeErr = msqlite.RegisterScalarFunction("memos_markdown_unescape", 1, func(_ *msqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
+			if len(args) == 0 || args[0] == nil {
+				return nil, nil
+			}
+			switch v := args[0].(type) {
+			case string:
+				return unescapeMarkdown(v), nil
+			case []byte:
+				return unescapeMarkdown(string(v)), nil
+			default:
+				return v, nil
+			}
+		})
+	})
+	return registerMarkdownUnescapeErr
+}
+
+// unescapeMarkdown removes CommonMark backslash escapes: a backslash before an
+// ASCII punctuation character is dropped. Any other backslash is kept.
+func unescapeMarkdown(s string) string {
+	if !strings.Contains(s, `\`) {
+		return s
+	}
+	var b strings.Builder
+	b.Grow(len(s))
+	for i := 0; i < len(s); i++ {
+		if s[i] == '\\' && i+1 < len(s) && isASCIIPunct(s[i+1]) {
+			i++
+		}
+		b.WriteByte(s[i])
+	}
+	return b.String()
+}
+
+func isASCIIPunct(c byte) bool {
+	return c >= '!' && c <= '/' || c >= ':' && c <= '@' || c >= '[' && c <= '`' || c >= '{' && c <= '~'
 }
 
 var (
