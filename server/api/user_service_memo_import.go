@@ -53,16 +53,16 @@ func (s *APIService) PlanMemoImport(ctx context.Context, user *store.User, archi
 			}
 		}
 	}
-	existing, err := s.findMemosByUID(ctx, archive, true)
+	found, err := s.findMemosByUID(ctx, user.ID, archive, true)
 	if err != nil {
 		return nil, err
 	}
 	for _, record := range archive.Memos {
-		switch memo := existing[record.UID]; {
-		case memo == nil:
-			plan.New++
-		case memo.CreatorID == user.ID:
+		switch own, targetUID := matchImportedMemo(found, user.ID, record.UID); {
+		case own != nil:
 			plan.Existing++
+		case targetUID == record.UID:
+			plan.New++
 		default:
 			plan.Renamed++
 		}
@@ -70,11 +70,38 @@ func (s *APIService) PlanMemoImport(ctx context.Context, user *store.User, archi
 	return plan, nil
 }
 
-// findMemosByUID loads the instance memos whose UIDs appear in the archive.
-func (s *APIService) findMemosByUID(ctx context.Context, archive *memoexport.File, excludeContent bool) (map[string]*store.Memo, error) {
-	uids := make([]string, 0, len(archive.Memos))
+// importUID is the UID an archive UID is imported under when another account
+// holds it. It is derived, so a later import finds the earlier copy.
+func importUID(userID int32, sourceUID string) string {
+	return shortuuid.NewWithNamespace(fmt.Sprintf("memo-import:%d:%s", userID, sourceUID))
+}
+
+// matchImportedMemo returns the user's memo that an archive UID already is,
+// under that UID or the derived one. Otherwise it returns the UID to create
+// the memo under, which is empty when both are held by other accounts.
+func matchImportedMemo(found map[string]*store.Memo, userID int32, uid string) (*store.Memo, string) {
+	source, derivedUID := found[uid], importUID(userID, uid)
+	derived := found[derivedUID]
+	switch {
+	case source != nil && source.CreatorID == userID:
+		return source, ""
+	case derived != nil && derived.CreatorID == userID:
+		return derived, ""
+	case source == nil:
+		return nil, uid
+	case derived == nil:
+		return nil, derivedUID
+	default:
+		return nil, ""
+	}
+}
+
+// findMemosByUID loads the instance memos whose UIDs appear in the archive or
+// are derived from them for the importing user.
+func (s *APIService) findMemosByUID(ctx context.Context, userID int32, archive *memoexport.File, excludeContent bool) (map[string]*store.Memo, error) {
+	uids := make([]string, 0, 2*len(archive.Memos))
 	for _, record := range archive.Memos {
-		uids = append(uids, record.UID)
+		uids = append(uids, record.UID, importUID(userID, record.UID))
 	}
 	found := make(map[string]*store.Memo, len(uids))
 	for chunk := range slices.Chunk(uids, archiveQueryChunk) {
@@ -113,8 +140,8 @@ type memoImporter struct {
 	report  *apipb.ImportMemosReport
 
 	storageSetting *storepb.InstanceStorageSetting
-	// existing holds the instance memos whose UIDs the archive uses, keyed by
-	// UID, loaded once before any write.
+	// existing holds the instance memos whose UIDs the archive uses or derives,
+	// keyed by UID, loaded once before any write.
 	existing map[string]*store.Memo
 	// resolved maps archive memo UIDs to the instance memos they became,
 	// including skipped ones so comments and references can point at them.
@@ -142,7 +169,7 @@ func (s *APIService) ImportMemoExport(ctx context.Context, user *store.User, arc
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to get instance storage setting")
 	}
-	existing, err := s.findMemosByUID(ctx, archive, false)
+	existing, err := s.findMemosByUID(ctx, user.ID, archive, false)
 	if err != nil {
 		return nil, err
 	}
@@ -207,18 +234,18 @@ func (i *memoImporter) importMemo(record *memoexport.Memo) error {
 	if err := usagelimit.CheckMemoContentSize(i.ctx, i.service.Store, i.user.ID, int64(len(content))); err != nil {
 		return err
 	}
-	targetUID := record.UID
-	if existing := i.existing[record.UID]; existing != nil {
-		if existing.CreatorID == i.user.ID {
-			switch i.policy {
-			case apipb.ImportMemosRequest_SKIP:
-				i.resolved[record.UID] = existing
-				i.report.Skipped++
-				return nil
-			case apipb.ImportMemosRequest_REPLACE:
-				return i.replaceMemo(record, existing, content)
-			}
+	existing, targetUID := matchImportedMemo(i.existing, i.user.ID, record.UID)
+	if existing != nil {
+		switch i.policy {
+		case apipb.ImportMemosRequest_SKIP:
+			i.resolved[record.UID] = existing
+			i.report.Skipped++
+			return nil
+		case apipb.ImportMemosRequest_REPLACE:
+			return i.replaceMemo(record, existing, content)
 		}
+	}
+	if targetUID == "" {
 		targetUID = shortuuid.New()
 	}
 	return i.createMemo(record, targetUID, content)
@@ -265,7 +292,11 @@ func (i *memoImporter) replaceMemo(record *memoexport.Memo, existing *store.Memo
 	if err != nil {
 		return err
 	}
-	if record.Parent != "" && (existing.ParentUID == nil || *existing.ParentUID != record.Parent) {
+	parentUID := record.Parent
+	if parent := i.resolved[record.Parent]; parent != nil {
+		parentUID = parent.UID
+	}
+	if record.Parent != "" && (existing.ParentUID == nil || *existing.ParentUID != parentUID) {
 		i.warn(record.UID, "comment threading of an existing memo cannot be changed; the parent from the archive was ignored")
 	}
 	update := &store.UpdateMemo{
@@ -435,6 +466,9 @@ func (i *memoImporter) importAttachments(record *memoexport.Memo, current []*sto
 		if _, ok := bound[entry.UID]; ok {
 			continue
 		}
+		if _, ok := bound[importUID(i.user.ID, entry.UID)]; ok {
+			continue
+		}
 		name, stored, err := i.importAttachment(entry)
 		if err != nil {
 			i.discardAttachments(created)
@@ -556,6 +590,15 @@ func (i *memoImporter) resolveAttachmentUID(entry *memoexport.Attachment) (strin
 		if digest, err := i.storedAttachmentDigest(existing); err == nil && digest == entry.SHA256 {
 			return "", nil
 		}
+	}
+	// Derived like a memo UID, so replacing the copy recognizes the attachment.
+	derivedUID := importUID(i.user.ID, entry.UID)
+	holder, err := i.service.Store.GetAttachment(i.ctx, &store.FindAttachment{UID: &derivedUID})
+	if err != nil {
+		return "", errors.Wrap(err, "failed to look up attachment")
+	}
+	if holder == nil {
+		return derivedUID, nil
 	}
 	return shortuuid.New(), nil
 }

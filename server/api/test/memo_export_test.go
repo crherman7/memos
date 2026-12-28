@@ -519,6 +519,130 @@ func TestImportMemoExportCommentUnderAlreadyArchivedParent(t *testing.T) {
 	}
 }
 
+func TestImportMemoExportAgainIntoAnotherAccount(t *testing.T) {
+	ts := NewTestService(t)
+	defer ts.Cleanup()
+	fixture := buildArchiveFixture(t, ts, "exporter")
+	data := exportArchiveBytes(t, ts, fixture.user)
+	ctx := context.Background()
+	importer, err := ts.CreateRegularUser(ctx, "importer")
+	require.NoError(t, err)
+	importerCtx := ts.CreateUserContext(ctx, importer.ID)
+
+	importArchive := func(policy apipb.ImportMemosRequest_ConflictPolicy) *apipb.ImportMemosReport {
+		report, err := ts.Service.ImportMemoExport(importerCtx, importer, readArchive(t, data), policy)
+		require.NoError(t, err)
+		require.Zero(t, report.Failed, "%v", report.Failures)
+		return report
+	}
+	ownMemos := func(user *store.User) []*store.Memo {
+		memos, err := ts.Store.ListMemos(ctx, &store.FindMemo{CreatorID: &user.ID, OrderByTimeAsc: true})
+		require.NoError(t, err)
+		return memos
+	}
+	ownAttachments := func() []*store.Attachment {
+		attachments, err := ts.Store.ListAttachments(ctx, &store.FindAttachment{CreatorID: &importer.ID})
+		require.NoError(t, err)
+		return attachments
+	}
+	requireRecognized := func() {
+		plan, err := ts.Service.PlanMemoImport(importerCtx, importer, readArchive(t, data))
+		require.NoError(t, err)
+		require.Equal(t, int32(5), plan.Existing)
+		require.Zero(t, plan.New+plan.Renamed)
+		report := importArchive(apipb.ImportMemosRequest_SKIP)
+		require.Equal(t, int32(5), report.Skipped)
+		require.Zero(t, report.Created+report.Updated)
+		require.Len(t, ownMemos(importer), 5)
+		require.Len(t, ownAttachments(), 1)
+	}
+
+	originals := ownMemos(fixture.user)
+	require.Equal(t, int32(5), importArchive(apipb.ImportMemosRequest_SKIP).Created)
+	requireRecognized()
+	require.Equal(t, originals, ownMemos(fixture.user))
+
+	// Replacing updates the copies in place, however often it runs.
+	for range 2 {
+		report := importArchive(apipb.ImportMemosRequest_REPLACE)
+		require.Equal(t, int32(5), report.Updated)
+		require.Len(t, ownMemos(importer), 5)
+		require.Len(t, ownAttachments(), 1)
+		for _, warning := range report.Warnings {
+			require.NotContains(t, warning.Message, "threading")
+		}
+	}
+
+	// The copies are still recognized once the originals are gone.
+	for _, memo := range originals {
+		if memo.ParentUID == nil {
+			_, err := ts.Service.DeleteMemo(fixture.userCtx, &apipb.DeleteMemoRequest{Name: "memos/" + memo.UID})
+			require.NoError(t, err)
+		}
+	}
+	requireRecognized()
+
+	require.Equal(t, int32(5), importArchive(apipb.ImportMemosRequest_DUPLICATE).Created)
+	require.Len(t, ownMemos(importer), 10)
+}
+
+func TestImportMemoExportAgainAfterLosingACopy(t *testing.T) {
+	ts := NewTestService(t)
+	defer ts.Cleanup()
+	fixture := buildArchiveFixture(t, ts, "exporter")
+	data := exportArchiveBytes(t, ts, fixture.user)
+	ctx := context.Background()
+	importer, err := ts.CreateRegularUser(ctx, "importer")
+	require.NoError(t, err)
+	importerCtx := ts.CreateUserContext(ctx, importer.ID)
+
+	importArchive := func() *apipb.ImportMemosReport {
+		report, err := ts.Service.ImportMemoExport(importerCtx, importer, readArchive(t, data), apipb.ImportMemosRequest_SKIP)
+		require.NoError(t, err)
+		require.Zero(t, report.Failed, "%v", report.Failures)
+		return report
+	}
+	commentCopy := func() *store.Memo {
+		memos, err := ts.Store.ListMemos(ctx, &store.FindMemo{CreatorID: &importer.ID})
+		require.NoError(t, err)
+		byContent := make(map[string]*store.Memo, len(memos))
+		for _, memo := range memos {
+			byContent[memo.Content] = memo
+		}
+		comment, parent := byContent["A comment"], byContent["# Whiteboard\n\nSee the photo. No trailing newline"]
+		require.NotNil(t, comment)
+		require.NotNil(t, comment.ParentUID)
+		require.Equal(t, parent.UID, *comment.ParentUID)
+		return comment
+	}
+	deleteCommentCopy := func() string {
+		uid := commentCopy().UID
+		_, err := ts.Service.DeleteMemo(importerCtx, &apipb.DeleteMemoRequest{Name: "memos/" + uid})
+		require.NoError(t, err)
+		return uid
+	}
+
+	importArchive()
+	lost := deleteCommentCopy()
+	require.Equal(t, int32(1), importArchive().Created)
+	require.Equal(t, lost, commentCopy().UID)
+
+	// Another account takes the UID the copy had: the record still imports.
+	deleteCommentCopy()
+	stranger, err := ts.CreateRegularUser(ctx, "stranger")
+	require.NoError(t, err)
+	_, err = ts.Service.CreateMemo(ts.CreateUserContext(ctx, stranger.ID), &apipb.CreateMemoRequest{
+		MemoId: lost, Memo: &apipb.Memo{Content: "took the uid", Visibility: apipb.Visibility_PRIVATE},
+	})
+	require.NoError(t, err)
+	require.Equal(t, int32(1), importArchive().Created)
+	require.NotEqual(t, lost, commentCopy().UID)
+	taken, err := ts.Store.GetMemo(ctx, &store.FindMemo{UID: &lost})
+	require.NoError(t, err)
+	require.Equal(t, stranger.ID, taken.CreatorID)
+	require.Equal(t, "took the uid", taken.Content)
+}
+
 func TestPlanMemoImport(t *testing.T) {
 	ts := NewTestService(t)
 	defer ts.Cleanup()
