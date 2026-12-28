@@ -1,0 +1,22 @@
+2026/12/28 17:50:57 INFO initializing new database with latest schema file=migration/sqlite/LATEST.sql
+2026/12/28 17:50:57 INFO database initialized successfully schemaVersion=26.12.2
+--- FAIL: TestImportMemoExportAgainIntoAnotherAccount (0.63s)
+    memo_export_test.go:551: 
+        	Error Trace:	/home/agent/workspace/server/api/test/memo_export_test.go:551
+        	            				/home/agent/workspace/server/api/test/memo_export_test.go:562
+        	Error:      	Not equal: 
+        	            	expected: 5
+        	            	actual  : 0
+        	Test:       	TestImportMemoExportAgainIntoAnotherAccount
+2026/12/28 17:50:58 INFO initializing new database with latest schema file=migration/sqlite/LATEST.sql
+2026/12/28 17:50:58 INFO database initialized successfully schemaVersion=26.12.2
+--- FAIL: TestImportMemoExportAgainAfterLosingACopy (0.22s)
+    memo_export_test.go:627: 
+        	Error Trace:	/home/agent/workspace/server/api/test/memo_export_test.go:627
+        	Error:      	Not equal: 
+        	            	expected: 1
+        	            	actual  : 5
+        	Test:       	TestImportMemoExportAgainAfterLosingACopy
+FAIL
+FAIL	github.com/usememos/memos/server/api/test	1.106s
+FAIL

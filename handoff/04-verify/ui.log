@@ -1,0 +1,18 @@
+--- after run 1 review: Exported by | alice · 2026-12-28 18:32 | Memos in file | 40 | Attachment files | 1 | Will be created | 40 | Already in your account | 0 | Cancel | Import memos (40)
+--- after run 1 report: Created | 40 | Updated | 0 | Skipped | 0 | Failed | 0 | Import another file | Import finished · 40 created · 0 updated
+--- after run 2 review: Exported by | alice · 2026-12-28 18:32 | Memos in file | 40 | Attachment files | 1 | Will be created | 0 | Already in your account | 40 | What should happen to existing memos (40)? | Keep existing memos | Leave the existing memos as they are. | Replace existing memos | Overwrite their content and settings with the imported version. | Create copies | Keep the existing memos and add the imported versions as new memos. | Cancel | Import memos (40)
+--- after run 2 report: Created | 0 | Updated | 0 | Skipped | 40 | Failed | 0 | Import another file | Import finished · 0 created · 0 updated
+pageerrors [
+  'Incorrect locale information provided',
+  'Incorrect locale information provided',
+  'Incorrect locale information provided'
+]
+--- before run 1 review: Exported by | alice · 2026-12-28 18:32 | Memos in file | 40 | Attachment files | 1 | Will be created | 40 | Already in your account | 0 | Cancel | Import memos (40)
+--- before run 1 report: Created | 40 | Updated | 0 | Skipped | 0 | Failed | 0 | Import another file | Import finished · 40 created · 0 updated
+--- before run 2 review: Exported by | alice · 2026-12-28 18:32 | Memos in file | 40 | Attachment files | 1 | Will be created | 40 | Already in your account | 0 | Cancel | Import memos (40)
+--- before run 2 report: Created | 40 | Updated | 0 | Skipped | 0 | Failed | 0 | Import another file | Import finished · 40 created · 0 updated
+pageerrors [
+  'Incorrect locale information provided',
+  'Incorrect locale information provided',
+  'Incorrect locale information provided'
+]

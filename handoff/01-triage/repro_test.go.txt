@@ -1,0 +1,36 @@
+package test
+
+import (
+	"context"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	apipb "github.com/usememos/memos/proto/gen/api"
+	"github.com/usememos/memos/store"
+)
+
+func TestTriageReimportIntoAnotherAccount(t *testing.T) {
+	ts := NewTestService(t)
+	defer ts.Cleanup()
+	fixture := buildArchiveFixture(t, ts, "exporter")
+	data := exportArchiveBytes(t, ts, fixture.user)
+	ctx := context.Background()
+	importer, err := ts.CreateRegularUser(ctx, "importer")
+	require.NoError(t, err)
+	importerCtx := ts.CreateUserContext(ctx, importer.ID)
+	for run := 1; run <= 2; run++ {
+		plan, err := ts.Service.PlanMemoImport(importerCtx, importer, readArchive(t, data))
+		require.NoError(t, err)
+		report, err := ts.Service.ImportMemoExport(importerCtx, importer, readArchive(t, data), apipb.ImportMemosRequest_SKIP)
+		require.NoError(t, err)
+		memos, err := ts.Store.ListMemos(ctx, &store.FindMemo{CreatorID: &importer.ID})
+		require.NoError(t, err)
+		attachments, err := ts.Store.ListAttachments(ctx, &store.FindAttachment{CreatorID: &importer.ID})
+		require.NoError(t, err)
+		t.Logf("run %d: plan new=%d existing=%d renamed=%d; report created=%d skipped=%d failed=%d; memos=%d attachments=%d", run, plan.New, plan.Existing, plan.Renamed, report.Created, report.Skipped, report.Failed, len(memos), len(attachments))
+		if run == 2 {
+			require.Equal(t, 5, len(memos), "second import of the same archive must not add memos")
+		}
+	}
+}

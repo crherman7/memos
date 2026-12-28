@@ -1,0 +1,25 @@
+const {chromium}=require('playwright');
+const [base,zip,prefix,outdir]=process.argv.slice(2);
+(async()=>{
+  const b=await chromium.launch(); const p=await b.newPage({viewport:{width:1280,height:900}});
+  const errors=[]; p.on('pageerror',e=>errors.push(e.message));
+  await p.goto(base+'/auth'); 
+  await p.getByLabel(/username/i).fill('carol'); await p.getByLabel(/password/i).first().fill('probe-pass-1');
+  await p.getByRole('button',{name:/sign in/i}).click(); await p.waitForURL(u=>!u.pathname.startsWith('/auth'));
+  for (const run of [1,2]) {
+    await p.goto(base+'/setting#memo-export'); await p.reload();
+    await p.getByText('Import memos').first().waitFor();
+    const [fc]=await Promise.all([p.waitForEvent('filechooser'), p.getByRole('button',{name:'Choose file'}).click()]);
+    await fc.setFiles(zip);
+    await p.getByText('Will be created').waitFor();
+    const text=await p.locator('main, body').first().innerText();
+    console.log(`--- ${prefix} run ${run} review:`, text.slice(text.indexOf('Exported by')).replace(/\n+/g,' | ').slice(0,700));
+    await p.getByText('Will be created').scrollIntoViewIfNeeded();
+    if(run===2) await p.screenshot({path:`${outdir}/${prefix}-import-review-second.png`,fullPage:true});
+    await p.getByRole('button',{name:/Import memos \(/}).click();
+    await p.getByRole('button',{name:'Import another file'}).waitFor();
+    const t2=await p.locator('body').innerText();
+    console.log(`--- ${prefix} run ${run} report:`, t2.slice(t2.indexOf('Created')).replace(/\n+/g,' | ').slice(0,300));
+  }
+  console.log('pageerrors',errors); await b.close();
+})().catch(e=>{console.error(e);process.exit(1)});

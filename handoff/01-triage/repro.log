@@ -1,0 +1,16 @@
+=== RUN   TestTriageReimportIntoAnotherAccount
+2026/12/28 17:37:36 INFO initializing new database with latest schema file=migration/sqlite/LATEST.sql
+2026/12/28 17:37:36 INFO database initialized successfully schemaVersion=26.12.2
+    zz_triage_probe_test.go:31: run 1: plan new=0 existing=0 renamed=5; report created=5 skipped=0 failed=0; memos=5 attachments=1
+    zz_triage_probe_test.go:31: run 2: plan new=0 existing=0 renamed=5; report created=5 skipped=0 failed=0; memos=10 attachments=2
+    zz_triage_probe_test.go:33: 
+        	Error Trace:	/home/agent/workspace/server/api/test/zz_triage_probe_test.go:33
+        	Error:      	Not equal: 
+        	            	expected: 5
+        	            	actual  : 10
+        	Test:       	TestTriageReimportIntoAnotherAccount
+        	Messages:   	second import of the same archive must not add memos
+--- FAIL: TestTriageReimportIntoAnotherAccount (0.11s)
+FAIL
+FAIL	github.com/usememos/memos/server/api/test	0.138s
+FAIL

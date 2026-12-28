@@ -1,0 +1,41 @@
+carol stats after 2 UI imports (40, None)
+alice own-account plan {'new': 0, 'existing': 40, 'renamed': 0} -> memos=40 attachments=1
+alice own-account skip {'created': 0, 'updated': 0, 'skipped': 40, 'failed': 0} -> memos=40 attachments=1
+--- dave: policies
+dave first {'created': 40, 'updated': 0, 'skipped': 0, 'failed': 0} -> memos=40 attachments=1
+dave plan2 {'new': 0, 'existing': 40, 'renamed': 0} -> memos=40 attachments=1
+dave skip2 {'created': 0, 'updated': 0, 'skipped': 40, 'failed': 0} -> memos=40 attachments=1
+dave replace0 {'created': 0, 'updated': 40, 'skipped': 0, 'failed': 0} -> memos=40 attachments=1
+dave replace1 {'created': 0, 'updated': 40, 'skipped': 0, 'failed': 0} -> memos=40 attachments=1
+dave replace2 {'created': 0, 'updated': 40, 'skipped': 0, 'failed': 0} -> memos=40 attachments=1
+dave duplicate {'created': 40, 'updated': 0, 'skipped': 0, 'failed': 0} -> memos=80 attachments=2
+dave plan-after-dup {'new': 0, 'existing': 40, 'renamed': 0} -> memos=80 attachments=2
+--- erin: partial
+erin first {'created': 40, 'updated': 0, 'skipped': 0, 'failed': 0} -> memos=40 attachments=1
+delete a comment {}
+delete memo 0 #work {}
+erin plan {'new': 0, 'existing': 38, 'renamed': 2} -> memos=38 attachments=1
+erin skip {'created': 2, 'updated': 0, 'skipped': 38, 'failed': 0} -> memos=40 attachments=1
+comment parent ok: True
+relations: []
+--- frank: attachment removed from copy, then REPLACE twice
+frank first {'created': 40, 'updated': 0, 'skipped': 0, 'failed': 0} -> memos=40 attachments=1
+unbind {} memos=40 attachments=0
+frank replace1 {'created': 0, 'updated': 40, 'skipped': 0, 'failed': 0} -> memos=40 attachments=1
+frank replace2 {'created': 0, 'updated': 40, 'skipped': 0, 'failed': 0} -> memos=40 attachments=1
+same attachment uid restored: True
+--- gina: two concurrent imports
+{'created': 37, 'updated': 0, 'skipped': 0, 'failed': 3, 'failures': 3} {'memoUid': 'Gb9EBXDvZuzqGF2RLthHnf', 'message': 'rpc error: code = AlreadyExists desc = memo with ID "eNfZkSXcQiujHWHoYVnG4o" already exists'}
+{'created': 3, 'updated': 0, 'skipped': 0, 'failed': 37, 'warnings': ['parent memo kw7bHgwYz5SUJ9FZjpctUt was not found; imported as a top-level memo'], 'failures': 37} {'memoUid': '39dc8CUDEQ9hzjBVVLYgdw', 'message': 'rpc error: code = AlreadyExists desc = memo with ID "KTYTKpeFB8kTKVpkM3Wy6c" already exists'}
+gina memos=40 attachments=1
+gina sequential-after {'new': 0, 'existing': 40, 'renamed': 0} -> memos=40 attachments=1
+--- alice unchanged by others' imports: True
+--- originals deleted
+alice memos=0 attachments=0
+carol plan {'new': 0, 'existing': 40, 'renamed': 0} -> memos=40 attachments=1
+carol skip {'created': 0, 'updated': 0, 'skipped': 40, 'failed': 0} -> memos=40 attachments=1
+carol replace {'created': 0, 'updated': 40, 'skipped': 0, 'failed': 0} memos=40 attachments=1
+--- stranger takes the freed source UIDs, carol still recognised
+stranger first {'created': 40, 'updated': 0, 'skipped': 0, 'failed': 0} -> memos=40 attachments=1
+stranger plan2 {'new': 0, 'existing': 40, 'renamed': 0} -> memos=40 attachments=1
+carol plan-after-stranger {'new': 0, 'existing': 40, 'renamed': 0} -> memos=40 attachments=1

@@ -1,0 +1,63 @@
+ok  	github.com/usememos/memos/cmd/memos	0.263s
+ok  	github.com/usememos/memos/core/access	0.010s
+ok  	github.com/usememos/memos/core/configuration	1.060s
+ok  	github.com/usememos/memos/core/identityprovider	0.007s
+ok  	github.com/usememos/memos/core/instancesetting	0.012s
+ok  	github.com/usememos/memos/core/memoembedding	0.338s
+ok  	github.com/usememos/memos/core/memoexport	0.066s
+ok  	github.com/usememos/memos/core/memopayload	0.771s
+ok  	github.com/usememos/memos/core/notification	0.112s
+ok  	github.com/usememos/memos/core/usagelimit	0.002s
+ok  	github.com/usememos/memos/core/user	0.013s
+ok  	github.com/usememos/memos/filter	0.093s
+ok  	github.com/usememos/memos/internal/clientip	0.002s
+ok  	github.com/usememos/memos/internal/email	0.080s
+ok  	github.com/usememos/memos/internal/httphandler	0.003s
+ok  	github.com/usememos/memos/internal/identifier	0.002s
+ok  	github.com/usememos/memos/internal/imagelimit	0.003s
+ok  	github.com/usememos/memos/internal/linkmeta	0.166s
+ok  	github.com/usememos/memos/internal/motionphoto	0.375s
+ok  	github.com/usememos/memos/internal/profile	0.007s
+?   	github.com/usememos/memos/internal/random	[no test files]
+ok  	github.com/usememos/memos/internal/ratelimit	0.002s
+?   	github.com/usememos/memos/internal/testutil	[no test files]
+?   	github.com/usememos/memos/internal/testutil/fakes3	[no test files]
+ok  	github.com/usememos/memos/internal/version	0.002s
+ok  	github.com/usememos/memos/internal/webhook	0.018s
+ok  	github.com/usememos/memos/markdown	0.011s
+?   	github.com/usememos/memos/markdown/ast	[no test files]
+ok  	github.com/usememos/memos/markdown/extensions	0.006s
+ok  	github.com/usememos/memos/markdown/parser	0.006s
+ok  	github.com/usememos/memos/markdown/parser/tagdata	0.004s
+ok  	github.com/usememos/memos/markdown/renderer	0.006s
+?   	github.com/usememos/memos/proto	[no test files]
+?   	github.com/usememos/memos/proto/gen/api	[no test files]
+?   	github.com/usememos/memos/proto/gen/api/apiconnect	[no test files]
+?   	github.com/usememos/memos/proto/gen/store	[no test files]
+ok  	github.com/usememos/memos/provider/ai	0.023s
+ok  	github.com/usememos/memos/provider/ai/audio	0.005s
+?   	github.com/usememos/memos/provider/ai/audiollm	[no test files]
+ok  	github.com/usememos/memos/provider/ai/audiollm/gemini	0.149s
+?   	github.com/usememos/memos/provider/ai/stt	[no test files]
+ok  	github.com/usememos/memos/provider/ai/stt/deepseek	0.285s
+ok  	github.com/usememos/memos/provider/ai/stt/openai	0.016s
+?   	github.com/usememos/memos/provider/idp	[no test files]
+ok  	github.com/usememos/memos/provider/idp/oauth2	0.008s
+ok  	github.com/usememos/memos/provider/storage	0.024s
+ok  	github.com/usememos/memos/provider/storage/s3	0.160s
+ok  	github.com/usememos/memos/scripts	0.391s
+ok  	github.com/usememos/memos/server	0.143s
+ok  	github.com/usememos/memos/server/api	4.741s
+ok  	github.com/usememos/memos/server/api/test	26.441s
+ok  	github.com/usememos/memos/server/auth	2.016s
+ok  	github.com/usememos/memos/server/fileserver	2.292s
+ok  	github.com/usememos/memos/server/frontend	0.510s
+ok  	github.com/usememos/memos/server/mcp	1.177s
+ok  	github.com/usememos/memos/server/test	8.135s
+ok  	github.com/usememos/memos/store	0.793s
+ok  	github.com/usememos/memos/store/cache	2.922s
+?   	github.com/usememos/memos/store/db	[no test files]
+ok  	github.com/usememos/memos/store/db/mysql	0.016s
+ok  	github.com/usememos/memos/store/db/postgres	0.012s
+ok  	github.com/usememos/memos/store/db/sqlite	0.019s
+ok  	github.com/usememos/memos/store/test	66.922s

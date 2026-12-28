@@ -1,0 +1,12 @@
+=== RUN   TestGrillReplaceCopy
+    zz_grill_probe_test.go:25: first: created=5 updated=0 failed=0 attachments=1 warnings=[memo_uid:"spacememo01" message:"space \"team-notes\" was not found among your spaces; imported without a space" memo_uid:"spacememo01" message:"SPACE visibility needs a space; imported as PRIVATE"]
+    zz_grill_probe_test.go:27:   attachment e4MGJEP4mXEnuRXkzkcvHC memo=true
+    zz_grill_probe_test.go:43: after originals deleted: new=5 existing=0 renamed=0
+--- PASS: TestGrillReplaceCopy (0.12s)
+=== RUN   TestGrillReplaceAttachments
+    zz_grill_probe_test.go:66: replace 1: updated=5 failed=0 attachments=2
+    zz_grill_probe_test.go:66: replace 2: updated=5 failed=0 attachments=3
+--- PASS: TestGrillReplaceAttachments (0.09s)
+PASS
+ok  	github.com/usememos/memos/server/api/test	0.254s
+exit 0

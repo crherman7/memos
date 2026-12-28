@@ -1,0 +1,12 @@
+carol comment under own parent: True references: [('REFERENCE', 'memo 0 #work')]
+dave comment under own parent: True references: [('REFERENCE', 'memo 0 #work')]
+gina comment under own parent: True references: [('REFERENCE', 'memo 0 #work')]
+erin comment under own parent: True references: []
+henry first {'created': 40, 'updated': 0, 'skipped': 0, 'failed': 0} memos 40 attachments 1
+henry after delete 0 0
+squat True None
+henry after-squat {'created': 40, 'updated': 0, 'skipped': 0, 'failed': 0} memos 40 attachments 1
+henry replace0 {'created': 0, 'updated': 40, 'skipped': 0, 'failed': 0} memos 40 attachments 2
+henry replace1 {'created': 0, 'updated': 40, 'skipped': 0, 'failed': 0} memos 40 attachments 3
+henry replace2 {'created': 0, 'updated': 40, 'skipped': 0, 'failed': 0} memos 40 attachments 4
+squatter attachment untouched: True

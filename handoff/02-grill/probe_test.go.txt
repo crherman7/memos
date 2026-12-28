@@ -1,0 +1,68 @@
+package test
+
+import (
+	"context"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	apipb "github.com/usememos/memos/proto/gen/api"
+	"github.com/usememos/memos/store"
+)
+
+func TestGrillReplaceCopy(t *testing.T) {
+	ts := NewTestService(t)
+	defer ts.Cleanup()
+	fixture := buildArchiveFixture(t, ts, "exporter")
+	data := exportArchiveBytes(t, ts, fixture.user)
+	ctx := context.Background()
+	importer, err := ts.CreateRegularUser(ctx, "importer")
+	require.NoError(t, err)
+	c := ts.CreateUserContext(ctx, importer.ID)
+	dump := func(label string, r *apipb.ImportMemosReport) {
+		a, err := ts.Store.ListAttachments(ctx, &store.FindAttachment{CreatorID: &importer.ID})
+		require.NoError(t, err)
+		t.Logf("%s: created=%d updated=%d failed=%d attachments=%d warnings=%v", label, r.Created, r.Updated, r.Failed, len(a), r.Warnings)
+		for _, x := range a {
+			t.Logf("  attachment %s memo=%v", x.UID, x.MemoID != nil)
+		}
+	}
+	r, err := ts.Service.ImportMemoExport(c, importer, readArchive(t, data), apipb.ImportMemosRequest_SKIP)
+	require.NoError(t, err)
+	dump("first", r)
+	// Delete the originals: the source UIDs are now free.
+	for _, uid := range fixture.allMemoUIDs {
+		m, err := ts.Store.GetMemo(ctx, &store.FindMemo{UID: &uid})
+		require.NoError(t, err)
+		if m != nil {
+			_, _ = ts.Service.DeleteMemo(fixture.userCtx, &apipb.DeleteMemoRequest{Name: "memos/" + uid})
+		}
+	}
+	p, err := ts.Service.PlanMemoImport(c, importer, readArchive(t, data))
+	require.NoError(t, err)
+	t.Logf("after originals deleted: new=%d existing=%d renamed=%d", p.New, p.Existing, p.Renamed)
+}
+
+func TestGrillReplaceAttachments(t *testing.T) {
+	ts := NewTestService(t)
+	defer ts.Cleanup()
+	fixture := buildArchiveFixture(t, ts, "owner")
+	data := exportArchiveBytes(t, ts, fixture.user)
+	ctx := context.Background()
+	// Simulate a recognised copy: the importer's memo exists, but its attachment carries another UID than the archive entry.
+	a, err := ts.Store.ListAttachments(ctx, &store.FindAttachment{CreatorID: &fixture.user.ID})
+	require.NoError(t, err)
+	newUID := "renamedphoto1"
+	require.NoError(t, ts.Store.UpdateAttachment(ctx, &store.UpdateAttachment{ID: a[0].ID, UID: &newUID}))
+	other, err := ts.CreateRegularUser(ctx, "holder")
+	require.NoError(t, err)
+	_, err = ts.Store.CreateAttachment(ctx, &store.Attachment{UID: "photo0001", CreatorID: other.ID, Filename: "x.png", Type: "image/png"})
+	require.NoError(t, err)
+	for run := 1; run <= 2; run++ {
+		r, err := ts.Service.ImportMemoExport(fixture.userCtx, fixture.user, readArchive(t, data), apipb.ImportMemosRequest_REPLACE)
+		require.NoError(t, err)
+		a, err = ts.Store.ListAttachments(ctx, &store.FindAttachment{CreatorID: &fixture.user.ID})
+		require.NoError(t, err)
+		t.Logf("replace %d: updated=%d failed=%d attachments=%d", run, r.Updated, r.Failed, len(a))
+	}
+}

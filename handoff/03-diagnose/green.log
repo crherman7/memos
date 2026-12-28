@@ -1,0 +1,110 @@
+=== RUN   TestImportMemoExportIntoAnotherAccount
+2026/12/28 17:54:17 INFO initializing new database with latest schema file=migration/sqlite/LATEST.sql
+2026/12/28 17:54:17 INFO database initialized successfully schemaVersion=26.12.2
+--- PASS: TestImportMemoExportIntoAnotherAccount (0.52s)
+=== RUN   TestImportMemoExportCommentUnderArchivedParent
+2026/12/28 17:54:17 INFO initializing new database with latest schema file=migration/sqlite/LATEST.sql
+2026/12/28 17:54:17 INFO database initialized successfully schemaVersion=26.12.2
+--- PASS: TestImportMemoExportCommentUnderArchivedParent (0.06s)
+=== RUN   TestImportMemoExportCommentUnderAlreadyArchivedParent
+2026/12/28 17:54:17 INFO initializing new database with latest schema file=migration/sqlite/LATEST.sql
+2026/12/28 17:54:17 INFO database initialized successfully schemaVersion=26.12.2
+--- PASS: TestImportMemoExportCommentUnderAlreadyArchivedParent (0.06s)
+=== RUN   TestImportMemoExportAgainIntoAnotherAccount
+2026/12/28 17:54:17 INFO initializing new database with latest schema file=migration/sqlite/LATEST.sql
+2026/12/28 17:54:17 INFO database initialized successfully schemaVersion=26.12.2
+--- PASS: TestImportMemoExportAgainIntoAnotherAccount (0.16s)
+=== RUN   TestImportMemoExportAgainAfterLosingACopy
+2026/12/28 17:54:18 INFO initializing new database with latest schema file=migration/sqlite/LATEST.sql
+2026/12/28 17:54:18 INFO database initialized successfully schemaVersion=26.12.2
+--- PASS: TestImportMemoExportAgainAfterLosingACopy (0.12s)
+=== RUN   TestPlanMemoImport
+2026/12/28 17:54:18 INFO initializing new database with latest schema file=migration/sqlite/LATEST.sql
+2026/12/28 17:54:18 INFO database initialized successfully schemaVersion=26.12.2
+--- PASS: TestPlanMemoImport (0.09s)
+=== RUN   TestImportMemoExportConflictPolicies
+2026/12/28 17:54:18 INFO initializing new database with latest schema file=migration/sqlite/LATEST.sql
+2026/12/28 17:54:18 INFO database initialized successfully schemaVersion=26.12.2
+=== RUN   TestImportMemoExportConflictPolicies/skip_is_idempotent
+=== RUN   TestImportMemoExportConflictPolicies/replace_updates_in_place
+=== RUN   TestImportMemoExportConflictPolicies/duplicate_creates_copies
+--- PASS: TestImportMemoExportConflictPolicies (0.16s)
+    --- PASS: TestImportMemoExportConflictPolicies/skip_is_idempotent (0.00s)
+    --- PASS: TestImportMemoExportConflictPolicies/replace_updates_in_place (0.04s)
+    --- PASS: TestImportMemoExportConflictPolicies/duplicate_creates_copies (0.03s)
+=== RUN   TestImportMemosExportFormats
+=== RUN   TestImportMemosExportFormats/golden.zip
+2026/12/28 17:54:18 INFO initializing new database with latest schema file=migration/sqlite/LATEST.sql
+2026/12/28 17:54:18 INFO database initialized successfully schemaVersion=26.12.2
+2026/12/28 17:54:18 WARN failed to strip EXIF metadata from image type=image/jpeg filename="whiteboard photo.jpg" error="failed to decode image: image: unknown format"
+=== RUN   TestImportMemosExportFormats/legacy.zip
+2026/12/28 17:54:18 INFO initializing new database with latest schema file=migration/sqlite/LATEST.sql
+2026/12/28 17:54:18 INFO database initialized successfully schemaVersion=26.12.2
+2026/12/28 17:54:18 WARN failed to strip EXIF metadata from image type=image/jpeg filename="whiteboard photo.jpg" error="failed to decode image: image: unknown format"
+--- PASS: TestImportMemosExportFormats (0.12s)
+    --- PASS: TestImportMemosExportFormats/golden.zip (0.08s)
+    --- PASS: TestImportMemosExportFormats/legacy.zip (0.04s)
+=== RUN   TestImportMemos
+2026/12/28 17:54:18 INFO initializing new database with latest schema file=migration/sqlite/LATEST.sql
+2026/12/28 17:54:18 INFO database initialized successfully schemaVersion=26.12.2
+=== RUN   TestImportMemos/one_call_stages,_plans,_then_imports_on_a_second_finish
+=== RUN   TestImportMemos/chunks_arrive_in_order_and_import_straight_away
+=== RUN   TestImportMemos/rejects_a_file_that_is_not_an_archive
+=== RUN   TestImportMemos/refuses_another_account's_upload_id
+--- PASS: TestImportMemos (0.14s)
+    --- PASS: TestImportMemos/one_call_stages,_plans,_then_imports_on_a_second_finish (0.00s)
+    --- PASS: TestImportMemos/chunks_arrive_in_order_and_import_straight_away (0.04s)
+    --- PASS: TestImportMemos/rejects_a_file_that_is_not_an_archive (0.00s)
+    --- PASS: TestImportMemos/refuses_another_account's_upload_id (0.00s)
+=== RUN   TestImportMemosFailureKeepsPreexistingAttachment
+2026/12/28 17:54:18 INFO initializing new database with latest schema file=migration/sqlite/LATEST.sql
+2026/12/28 17:54:18 INFO database initialized successfully schemaVersion=26.12.2
+--- PASS: TestImportMemosFailureKeepsPreexistingAttachment (0.06s)
+=== RUN   TestImportMemosChargesWriteAndUploadBudgets
+2026/12/28 17:54:18 INFO initializing new database with latest schema file=migration/sqlite/LATEST.sql
+2026/12/28 17:54:18 INFO database initialized successfully schemaVersion=26.12.2
+--- PASS: TestImportMemosChargesWriteAndUploadBudgets (0.04s)
+=== RUN   TestImportMemoExportLegacyAttachmentFilenames
+=== RUN   TestImportMemoExportLegacyAttachmentFilenames/local_storage
+2026/12/28 17:54:18 INFO initializing new database with latest schema file=migration/sqlite/LATEST.sql
+2026/12/28 17:54:18 INFO database initialized successfully schemaVersion=26.12.2
+=== RUN   TestImportMemoExportLegacyAttachmentFilenames/S3_storage
+2026/12/28 17:54:18 INFO initializing new database with latest schema file=migration/sqlite/LATEST.sql
+2026/12/28 17:54:18 INFO database initialized successfully schemaVersion=26.12.2
+=== RUN   TestImportMemoExportLegacyAttachmentFilenames/upload_validation_is_unchanged
+2026/12/28 17:54:18 INFO initializing new database with latest schema file=migration/sqlite/LATEST.sql
+2026/12/28 17:54:18 INFO database initialized successfully schemaVersion=26.12.2
+--- PASS: TestImportMemoExportLegacyAttachmentFilenames (0.12s)
+    --- PASS: TestImportMemoExportLegacyAttachmentFilenames/local_storage (0.04s)
+    --- PASS: TestImportMemoExportLegacyAttachmentFilenames/S3_storage (0.05s)
+    --- PASS: TestImportMemoExportLegacyAttachmentFilenames/upload_validation_is_unchanged (0.03s)
+=== RUN   TestImportMemoExportReplaceValidatesNewManagedImageReferences
+=== RUN   TestImportMemoExportReplaceValidatesNewManagedImageReferences/rejects_unbound_managed_image_in_replacement_content_and_discards_newly_stored_attachment
+2026/12/28 17:54:18 INFO initializing new database with latest schema file=migration/sqlite/LATEST.sql
+2026/12/28 17:54:18 INFO database initialized successfully schemaVersion=26.12.2
+=== RUN   TestImportMemoExportReplaceValidatesNewManagedImageReferences/rejects_invalid_managed_image_URL_in_replacement_content
+2026/12/28 17:54:18 INFO initializing new database with latest schema file=migration/sqlite/LATEST.sql
+2026/12/28 17:54:18 INFO database initialized successfully schemaVersion=26.12.2
+=== RUN   TestImportMemoExportReplaceValidatesNewManagedImageReferences/accepts_replacement_content_referencing_a_newly_imported_image_attachment
+2026/12/28 17:54:18 INFO initializing new database with latest schema file=migration/sqlite/LATEST.sql
+2026/12/28 17:54:18 INFO database initialized successfully schemaVersion=26.12.2
+--- PASS: TestImportMemoExportReplaceValidatesNewManagedImageReferences (0.10s)
+    --- PASS: TestImportMemoExportReplaceValidatesNewManagedImageReferences/rejects_unbound_managed_image_in_replacement_content_and_discards_newly_stored_attachment (0.03s)
+    --- PASS: TestImportMemoExportReplaceValidatesNewManagedImageReferences/rejects_invalid_managed_image_URL_in_replacement_content (0.03s)
+    --- PASS: TestImportMemoExportReplaceValidatesNewManagedImageReferences/accepts_replacement_content_referencing_a_newly_imported_image_attachment (0.04s)
+=== RUN   TestImportMemosBindFailureKeepsPreexistingAttachment
+=== RUN   TestImportMemosBindFailureKeepsPreexistingAttachment/create_failure_keeps_preexisting_unlinked_attachment
+2026/12/28 17:54:18 INFO initializing new database with latest schema file=migration/sqlite/LATEST.sql
+2026/12/28 17:54:19 INFO database initialized successfully schemaVersion=26.12.2
+=== RUN   TestImportMemosBindFailureKeepsPreexistingAttachment/replace_failure_keeps_preexisting_unlinked_attachment
+2026/12/28 17:54:19 INFO initializing new database with latest schema file=migration/sqlite/LATEST.sql
+2026/12/28 17:54:19 INFO database initialized successfully schemaVersion=26.12.2
+--- PASS: TestImportMemosBindFailureKeepsPreexistingAttachment (0.08s)
+    --- PASS: TestImportMemosBindFailureKeepsPreexistingAttachment/create_failure_keeps_preexisting_unlinked_attachment (0.04s)
+    --- PASS: TestImportMemosBindFailureKeepsPreexistingAttachment/replace_failure_keeps_preexisting_unlinked_attachment (0.04s)
+=== RUN   TestImportMemoExportRejectsUnsafeExternalAttachmentLinks
+2026/12/28 17:54:19 INFO initializing new database with latest schema file=migration/sqlite/LATEST.sql
+2026/12/28 17:54:19 INFO database initialized successfully schemaVersion=26.12.2
+--- PASS: TestImportMemoExportRejectsUnsafeExternalAttachmentLinks (0.03s)
+PASS
+ok  	github.com/usememos/memos/server/api/test	1.911s
