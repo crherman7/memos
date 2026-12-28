@@ -8,8 +8,9 @@ import { memoKeys } from "@/hooks/useMemoQueries";
 import { State } from "@/types/proto/api/common_pb";
 import { ListMemosResponseSchema, type Memo, MemoSchema, Visibility } from "@/types/proto/api/memo_service_pb";
 import { SpaceMember_Role } from "@/types/proto/api/space_service_pb";
+import { User_Role } from "@/types/proto/api/user_service_pb";
 
-const state = vi.hoisted(() => ({ currentUser: undefined as { name: string; role?: string } | undefined }));
+const state = vi.hoisted(() => ({ currentUser: undefined as { name: string; role?: string | User_Role } | undefined }));
 const api = vi.hoisted(() => ({ getMemo: vi.fn(), updateMemo: vi.fn() }));
 const spaceRoles = vi.hoisted(() => ({ get: vi.fn() }));
 
@@ -98,6 +99,27 @@ describe("MemoEditor in view mode", () => {
     const { container } = renderMemo("memos/one");
 
     expect(container.querySelector("input.mbe-checkbox")).toBeDisabled();
+  });
+
+  it.each([
+    ["creator", { name: "users/owner" }],
+    ["instance admin", { name: "users/admin", role: User_Role.ADMIN }],
+  ] as const)("keeps tasks of an archived memo locked for its %s until it is restored", async (_, currentUser) => {
+    const { client, renderMemo } = setup();
+    state.currentUser = currentUser;
+    const archived = create(MemoSchema, { ...memo("- [ ] First"), state: State.ARCHIVED });
+    client.setQueryData(memoKeys.detail(archived.name), archived);
+
+    const { container } = renderMemo(archived.name);
+    const task = () => container.querySelector<HTMLInputElement>("input.mbe-checkbox")!;
+    expect(task()).toBeDisabled();
+    await act(async () => fireEvent.mouseDown(task()));
+    expect(api.updateMemo).not.toHaveBeenCalled();
+
+    act(() => {
+      client.setQueryData(memoKeys.detail(archived.name), create(MemoSchema, { ...archived, state: State.NORMAL }));
+    });
+    await waitFor(() => expect(task()).not.toBeDisabled());
   });
 
   it.each([

@@ -60,7 +60,8 @@ const MemoView = forwardRef<MemoViewHandle, MemoViewProps>((props, ref) => {
   // The outbox offers a local edit by its own action while the memo is waiting.
   const pending = usePendingMemo(memoData.name);
   const readonly = !useCanManageMemo(pending ? undefined : memoData, currentUser);
-  const canOpenEditor = !readonly || Boolean(pending);
+  // An archived memo's body is read-only until restored; `readonly` stays about managing it (Restore, Delete).
+  const canOpenEditor = (!readonly && !isArchived) || Boolean(pending);
   const isEditing = editorOpen && canOpenEditor;
   const selection = useMemoSelection();
   const selecting = selection?.selecting;
@@ -235,7 +236,7 @@ const MemoView = forwardRef<MemoViewHandle, MemoViewProps>((props, ref) => {
             onOpenChange={setPreviewOpen}
             items={previewState.items}
             initialIndex={previewState.index}
-            drawingContext={{ memo: memoData, canEdit: !readonly && isCreatorOrInstanceAdmin(memoData, currentUser) }}
+            drawingContext={{ memo: memoData, canEdit: !readonly && !isArchived && isCreatorOrInstanceAdmin(memoData, currentUser) }}
           />
         </Suspense>
       )}

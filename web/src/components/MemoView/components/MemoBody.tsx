@@ -21,6 +21,7 @@ const MemoBody: React.FC<MemoBodyProps> = ({ compact, showCreator }) => {
     currentUser,
     parentPage,
     blur,
+    isArchived,
     readonly,
     isEditing,
     openEditor,
@@ -30,7 +31,7 @@ const MemoBody: React.FC<MemoBodyProps> = ({ compact, showCreator }) => {
   } = useMemoViewContext();
 
   const { handleMemoContentClick, handleMemoContentDoubleClick } = useMemoHandlers({
-    readonly,
+    readonly: readonly || isArchived,
     openEditor,
     openPreview,
   });
@@ -84,7 +85,7 @@ const MemoBody: React.FC<MemoBodyProps> = ({ compact, showCreator }) => {
           <AttachmentGallery
             visual={visual}
             onImagePreview={openPreview}
-            drawings={{ memo, canEdit: !readonly && isCreatorOrInstanceAdmin(memo, currentUser) }}
+            drawings={{ memo, canEdit: !readonly && !isArchived && isCreatorOrInstanceAdmin(memo, currentUser) }}
           />
           <MemoMetadataRows
             audio={audio}
