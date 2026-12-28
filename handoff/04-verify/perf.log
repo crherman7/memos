@@ -1,0 +1,4 @@
+cand 20k memos ~1KB content.contains("zzzz") status 200 median 0.530s
+cand 20k memos ~1KB content.contains("zzzz") || content.contains("yyyy") || content.contains("wwww") status 200 median 1.539s
+base 20k memos ~1KB content.contains("zzzz") status 200 median 0.242s
+base 20k memos ~1KB content.contains("zzzz") || content.contains("yyyy") || content.contains("wwww") status 200 median 0.648s

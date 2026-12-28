@@ -1,0 +1,1752 @@
+┌   triage 
+│
+◇  Sandcastle Run ───────────────────────╮
+│                                        │
+│  Agent: triage                         │
+│  Sandbox: docker                       │
+│  Max iterations: 1                     │
+│  Branch: factory-triage-1798471036182  │
+│                                        │
+├────────────────────────────────────────╯
+│
+●  [triage] Iteration 1/1
+│
+◇  Setting up sandbox
+│
+[2K[1A[2K[1A[2K[G[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G│
+◆  Setting up sandbox
+│
+│  mkdir -p '/home/agent/.claude' '/home/agent/.claude/skills' && chown 501:20 '/home/agent/.claude' '/home/agent/.claude/skills'
+│  git config --global --add safe.directory '*' && go mod download && export COREPACK_ENABLE_DOWNLOAD_PROMPT=0 && corepack enable --install-directory /opt/mise-data/shims && cd web && pnpm install --frozen-lockfile
+│
+◆  [triage] Agent started
+│
+◇  Bash(cd /home/agent/workspace; ls; ls .factory-output docs docs/agents 2>/dev/null; git log --oneline -3; ls GLOSSARY.md docs/adr 2>/dev/null; rg -n "content\.contains|contains\(" --glob '!proto/gen/**' --glob '!web/src/types/**' -g '*.go' -g '*.ts' -g '*.tsx' filter web/src/hooks web/src/lib web/src/components/MemoEditor server store | head -60)
+│
+◇  Bash(cd /home/agent/workspace; rg -n -i "escape|unescape" --glob '!proto/**' --glob '!**/types/proto/**' --glob '!**/locales/**' filter markdown web/src server store core | head -80; rg -n "contentSearch|content\.contains" web/src docs server proto/api | head -30)
+│
+◇  Bash(cd /home/agent/workspace; cat CONTEXT.md | head -60; cat filter/README.md | sed -n 60,140p; sed -n 590,700p filter/render.go; sed -n 180,230p markdown/markdown.go; cat web/src/utils/search-match.ts; cat core/memopayload/runner.go | sed -n 1,140p)
+│
+◇  Bash(cd /home/agent/workspace; ls web/src/components/MemoEditor web/src/components/MemoEditor/*/ | head -60; rg -n "getMarkdown|escape|@tiptap/markdown|tiptap-markdown|MarkdownManager" web/src/components/MemoEditor web/src/lib web/src/utils web/package.json | head -40; sed -n 30,80p web/src/hooks/useMemoFilters.ts; sed -n 80,200p docs/design/memo-semantic-search.md | rg -n -i "markdown|snippet|content" ; rg -n "Snippet|snippet" markdown/*.go server/api/memo_service_converters.go | head)
+│
+◇  Bash(cd /home/agent/workspace/web; sed -n 1,200p src/components/MemoEditor/edit/extensions.ts | head -80; cat src/components/MemoEditor/edit/Editor.tsx | rg -n "Markdown|markdown|import" | head -30; rg -n "tiptap|marked" package.json; rg -n "escape" node_modules/@tiptap/markdown/src 2>/dev/null | head -30; rg -n "escapeMarkdown|encodeTextForMarkdown|\\\\\\\\\[" node_modules/@tiptap/markdown/src | head)
+│
+◇  Bash(cd /home/agent/workspace; ls web/tests | rg -i "editor|markdown|search|escape|copy"; rg -rn "" /dev/null; rg -n "6643|6683|escape" web/tests/*editor* web/tests/*markdown* 2>/dev/null | head -20; ls server/api/test | rg -i "memo|filter" | head -20)
+│
+◇  Bash(cd /home/agent/workspace/web; rg -n "usememos/editor" package.json; D=node_modules/@usememos/editor; cat $D/package.json | jq '{version,dependencies}'; ls $D $D/dist | head -30; ls $D/llms.txt $D/README.md; rg -n -i "escap|backslash" $D/README.md $D/llms.txt | head -20; rg -ln "escap" $D/dist | head; rg -n -i "escap|unescape" src/utils src/components/PagedMemoList src/components/MemoEditor/MemoMarkdown.tsx | head; rg -ln "reading copy|readingCopy" src | head)
+│
+◇  Bash(cd /home/agent/workspace/web; D=node_modules/@usememos/editor; cat $D/dist/types/markdown/serialize.d.ts; rg -n "export" $D/dist/types/index.d.ts | head -40; sed -n 120,180p $D/README.md; rg -n "content|escap" src/lib/offline/reading-copy.ts | head -30; mkdir -p /tmp/probe)
+│
+│  I'm reproducing the bug: first what the editor writes for square brackets, `<` and `~`, then whether search finds it.
+│
+◇  Bash(cd /home/agent/workspace/web; cat > /tmp/probe/ser.mjs <<'EOF'
+│  import { parseMarkdown, serializeMarkdown, parseAst, inlineNodesText } from "/home/agent/workspace/web/node_modules/@usememos/editor/dist/index.js";
+│  const texts = ["Call the dentist [urgent] before Friday","ticket [ABC-12]","a < b","x <div>","about ~5 min","a*b","snake_case","_x_","back\\slash","a `code` b","R&D &amp;","#tag","1. not list","# h","a | b","https://x.io/a_b~c","![x]","$5"];
+│  for (const t of texts) {
+│    const doc = parseMarkdown("placeholder");
+│    const b = structuredClone(doc.blocks[0]);
+│    // replace paragraph text with literal typed text
+│    const walk = (o) => { for (const k of Object.keys(o)) { if (o[k] === "placeholder") o[k] = t; else if (o[k] && typeof o[k] === "object") walk(o[k]); } };
+│    walk(b);
+│    console.log(JSON.stringify(t), "=>", JSON.stringify(serializeMarkdown({ ...doc, blocks: [b] })));
+│  }
+│  EOF
+│  node /tmp/probe/ser.mjs)
+│
+◇  Bash(cd /home/agent/workspace; cat > store/test/zz_triage_probe_test.go <<'EOF'
+│  package test
+│
+│  import (
+│  	"fmt"
+│  	"testing"
+│  )
+│
+│  func TestTriageEscapedSearch(t *testing.T) {
+│  	t.Parallel()
+│  	tc := NewMemoFilterTestContext(t)
+│  	defer tc.Close()
+│  	tc.CreateMemo(NewMemoBuilder("m-urgent", tc.User.ID).Content("Call the dentist \\[urgent\\] before Friday\n"))
+│  	tc.CreateMemo(NewMemoBuilder("m-lt", tc.User.ID).Content("x \\<div>\n"))
+│  	tc.CreateMemo(NewMemoBuilder("m-tilde", tc.User.ID).Content("about \\~5 min\n"))
+│  	for _, q := range []string{`urgent`, `[urgent]`, `\\[urgent\\]`, `<div>`, `~5`} {
+│  		f := fmt.Sprintf(`content.contains("%s")`, q)
+│  		fmt.Printf("PROBE %-34s => %d\n", f, len(tc.ListWithFilter(f)))
+│  	}
+│  }
+│  EOF
+│  head -40 store/test/memo_filter_test.go | rg -n "NewMemoFilterTestContext|Close"; go test ./store/test/ -run TestTriageEscapedSearch -v 2>&1 | tail -20; cp store/test/zz_triage_probe_test.go /tmp/probe/; )
+│
+◇  Bash(cd /home/agent/workspace; rg -n "content" store/db/sqlite/functions.go | head; rg -n "RegisterDeterministic|Register.*Function" store/db/sqlite/functions.go; rg -n "contentSearch|\.content\b.*(includes|indexOf|toLowerCase)|findSearchMatches|prepareSearchTerms" web/src --glob '!types/**' | head -30; rg -n "escape|backslash" web/src/components/MemoEditor/view/useSearchMatchHighlight.ts web/src/lib/offline/reading-copy.ts; rg -n "Content|contains" server/api/memo_semantic*.go | head; sed -n 160,175p web/src/utils/managed-attachment.ts; rg -n "copy.*content|writeText\(" web/src | head)
+│
+◇  Bash(cd /home/agent/workspace; go test ./store/test/ -run 'TestTriageEscapedSearch$' -v > /tmp/probe/go-probe.log 2>&1; echo exit $?; rg -n "PROBE|TestTriage|^ok|FAIL|SKIP" /tmp/probe/go-probe.log | head -20; rg -n "Run.*all drivers|func TestMain" -A5 store/test/main_test.go | head -30; rg -n -i "PROBE" /tmp/probe/go-probe.log | wc -l)
+│
+◇  Bash(cd /home/agent/workspace; sed -i 's/for _, q := range \[\]string{[^}]*}/for _, q := range []string{`[urgent`, `urgent]`, `dentist [`, `x <div>`, `about ~5`, `~5 min`}/' store/test/zz_triage_probe_test.go; go test ./store/test/ -run 'TestTriageEscapedSearch$' -v > /tmp/probe/go-probe2.log 2>&1; echo exit $?; rg PROBE /tmp/probe/go-probe2.log; cp store/test/zz_triage_probe_test.go /tmp/probe/probe2_test.go; rm store/test/zz_triage_probe_test.go; git status --short
+│  H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6814/repo/.factory-output/f9944df8-6a1b-45cf-bc30-9b92f1417e55/handoff/01-triage
+│  rg PROBE /tmp/probe/go-probe.log > $H/go-probe.txt; rg PROBE /tmp/probe/go-probe2.log >> $H/go-probe.txt; node /tmp/probe/ser.mjs > $H/serializer-probe.txt; cp /tmp/probe/ser.mjs $H/; cp /tmp/probe/go-probe_test.go $H/ 2>/dev/null; cp /tmp/probe/zz_triage_probe_test.go $H/probe_search_test.go.txt; rg -rn "" /dev/null; rg -n "contains|content" server/api/memo_service_semantic*.go core/memoexport 2>/dev/null | head -5; ls filter; sed -n 570,612p filter/render.go)
+│
+◇  Bash(cd /home/agent/workspace; H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6814/repo/.factory-output/f9944df8-6a1b-45cf-bc30-9b92f1417e55/handoff/01-triage; cp /tmp/probe/probe2_test.go $H/probe_search2_test.go.txt; git log --oneline | rg -i "escape|backslash|snippet|search|6643|6683" | head; rg -n -i "content\.|search|escape" proto/api/CHANGELOG.md | head; rg -n "content.contains|matches\(" proto/api/memo_service.proto server/mcp/catalog.go server/mcp/README.md | head; sed -n 320,345p proto/api/memo_service.proto; rg -n "TextMatch|renderTextMatch" filter/*.go | head; rg -n "escape" web/src/lib/offline/README.md | head -3; sed -n 40,70p web/src/components/MemoEditor/edit/hooks/useLinkMemo.ts)
+│
+◇  Bash(H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6814/repo/.factory-output/f9944df8-6a1b-45cf-bc30-9b92f1417e55/handoff/01-triage; cat > /tmp/probe/summary.txt <<'EOF'
+│  Bug, ready-for-agent; no spec needed, small to medium (grill must pick the mechanism). Reproduced on 9ca67de: the editor library (@usememos/editor 26.12.2) serializes typed `[urgent]` as `\[urgent\]`, and `content.contains` runs LIKE on that raw Markdown (filter/render.go:579-595), so `content.contains("[urgent]")` returns 0 on SQLite while `urgent` returns 1. It fails whenever the query spans a stored backslash: `[urgent]`, `urgent]`, `dentist [`, `x <div>`, `about ~5`. Queries that start at the escaped character (`[urgent`, `<div>`, `~5 min`) already match. The serializer also escapes `*`, `_x_`, backticks, `&amp;`, `1.`, `#` and `![` the same way. MySQL/PostgreSQL not run (no Docker); they share the render path. Main questions for the grill: query-time fix in `filter/` vs a stored plain-text column (schema change, blocking) vs changing editor output (leaves existing memos broken); which escapes count; keeping raw-Markdown matches (code spans hold literal backslashes); whether startsWith/endsWith, attachments and matches() are in scope. No browser run; the reporter's UI steps were reproduced at serializer plus store level.
+│  EOF
+│  wc -c /tmp/probe/summary.txt
+│  { cat <<'EOF'
+│  # triage handoff
+│  Status: passed: bug reproduced; bug / ready-for-agent; open questions listed for the grill.
+│  ## Summary
+│  EOF
+│  cat /tmp/probe/summary.txt
+│  cat <<'EOF'
+│  ## Intent
+│  Establish whether searching for text a memo displays (e.g. `[urgent]`) fails because of editor-inserted backslash escapes, locate the code, and brief the next stage. Expected behaviour (the requirement, from the issue): "searching for text that the memo shows finds the memo."
+│  ## Decisions
+│  | decision | source | how to reverse | cost |
+│  | --- | --- | --- | --- |
+│  | Category `bug` | Reproduction below; issue's expected behaviour | Relabel | low |
+│  | State `ready-for-agent`, no spec | Narrow behaviour, clear test seam; at least one route (query-time, in `filter/render.go`) needs no schema, proto or ACL change | Relabel | low |
+│  | Reproduced with serializer probe + store test, no browser run | The triage stage asks for one tight probe; both use the real library and real SQL path | Run the UI steps | low |
+│
+│  Rejected: `ready-for-human` (nothing requires a breaking change unless the grill picks a schema change); `wontfix` (no doc says search is meant to match Markdown source as opposed to shown text; filter/README.md "String Matching" describes LIKE mechanics only).
+│
+│  No prior stage handoffs exist, so nothing is quoted from them.
+│  ## Constraints
+│  - Layering: `filter/` may import only `internal/`; it cannot import `markdown/` (AGENTS.md layout table).
+│  - Any SQL change must cover SQLite, MySQL/MariaDB and PostgreSQL (`foldedLike`, filter/render.go:628-642); only SQLite runs here.
+│  - LIKE metacharacter escaping of the query must stay (filter/render.go:657-661; filter/engine_test.go:172, 659).
+│  - Suffix match ignores trailing newlines (filter/render.go:587-592).
+│  - Stored content must not be rewritten as a side effect of search.
+│  - A schema change or migration is a blocking decision (factory gate rule).
+│  ## Files
+│  Read only; no repository file is changed (the temporary probe test was removed, `git status` clean).
+│  - filter/render.go:579-662 text match, case folding, LIKE escaping
+│  - filter/parser.go:98-102, 311-340 contains/startsWith/endsWith to TextMatchCondition
+│  - filter/README.md "String Matching" bullet: documented semantics
+│  - store/db/sqlite/functions.go:32 `memos_unicode_lower` (existing pattern for a Go SQL function, SQLite only)
+│  - markdown/markdown.go:200-217 `textValue` decodes escapes/entities for snippets (sibling behaviour)
+│  - core/memopayload/runner.go:15-23 payload version backfill
+│  - web/src/hooks/useMemoFilters.ts:61-62 search to `content.contains`
+│  - web/src/components/AppSidebar/QuickFindDialog.tsx:26 query split on whitespace into one term per word
+│  - web/src/components/MemoEditor/edit/hooks/useLinkMemo.ts:55 link-memo search, same filter
+│  - web/src/utils/search-match.ts:1-14 highlight matches rendered text, "same way" as the server
+│  - proto/api/memo_service.proto:338 public filter examples; server/mcp/README.md:170 MCP uses content.contains
+│  - web/node_modules/@usememos/editor/dist/types/markdown/serialize.d.ts (`serializeMarkdown`), README.md "Syntax tree"
+│  ## Evidence
+│  - `node ser.mjs` (copy in this dir; output `serializer-probe.txt`): `[urgent]` to `\[urgent\]`, `[ABC-12]` to `\[ABC-12\]`, `x <div>` to `x \<div>`, `about ~5 min` to `about \~5 min`; `a < b` is unchanged. The probe builds a paragraph with literal text and calls `serializeMarkdown`; its URL row (`https\://`) may be an artifact of bypassing link detection (UNVERIFIED).
+│  - `go test ./store/test/ -run 'TestTriageEscapedSearch$' -v` (exit 0, probe prints counts; output `go-probe.txt`; sources `probe_search_test.go.txt`, `probe_search2_test.go.txt`):
+│    - 1: `urgent`, `\[urgent\]`, `[urgent`, `<div>`, `~5`, `~5 min`
+│    - 0: `[urgent]`, `urgent]`, `dentist [`, `x <div>`, `about ~5`
+│  - Red-capable command: see Stage output.
+│  - Existing work: searched code, docs/design, proto/api/CHANGELOG.md and base-commit log subjects for escape/backslash/snippet/search. Matches: fe9c72674 (#6644, escapes decoded in snippets and titles, does not touch search), 43a3feca7 (#6583, CEL string escaping in link-memo filter, different problem). #6643 and #6683 are cited by the reporter and were not looked up. Tracker and web search not done (forbidden by factory-conventions), so duplicates there are UNVERIFIED.
+│  ## Open questions
+│  Listed in Stage output. UNVERIFIED: browser reproduction; MySQL/PostgreSQL behaviour; URL escaping.
+│  ## Failed attempts
+│  - First store probe piped through `tail` showed only Docker SKIP lines from other tests; rerun to a log file showed the PROBE lines.
+│  - First probe queries `<div>` and `~5` matched (1), so the reporter's "same happens with `<` and `~`" holds only when the query includes text before the escaped character.
+│  ## Next stage must
+│  Settle the questions below from sources, starting with Q1, and keep the red cases (and the ones that already pass) as acceptance tests.
+│  ## Stage output
+│  > *This was generated by AI during triage.*
+│
+│  **Category:** bug. **State:** ready-for-agent. **Spec needed:** no. **Complexity:** small to medium: one subsystem (`filter/`) if fixed at query time, across three SQL dialects; large and blocking if a stored column is chosen.
+│
+│  **Cause (confirmed):** the rich editor stores punctuation with CommonMark backslash escapes; `content.contains` matches the stored Markdown.
+│
+│  **Reproduction.** UI (reporter's, not rerun): type `Call the dentist [urgent] before Friday`, Save, search `[urgent]`, "No matching memos". Red command: save as `store/test/zz_repro_test.go`, run `go test ./store/test/ -run 'TestReproEscapedSearch$' -v`; it fails today.
+│  ```go
+│  package test
+│
+│  import (
+│  	"testing"
+│
+│  	"github.com/stretchr/testify/require"
+│  )
+│
+│  func TestReproEscapedSearch(t *testing.T) {
+│  	tc := NewMemoFilterTestContext(t)
+│  	defer tc.Close()
+│  	tc.CreateMemo(NewMemoBuilder("m-urgent", tc.User.ID).Content("Call the dentist \\[urgent\\] before Friday\n"))
+│  	require.Len(t, tc.ListWithFilter(`content.contains("[urgent]")`), 1)
+│  }
+│  ```
+│  (The equivalent probe returned 0; this exact assertion form was not run.)
+│
+│  **Affected code:** filter/render.go:579-595 and 628-662; web/src/hooks/useMemoFilters.ts:61-62 and useLinkMemo.ts:55 (callers, likely unchanged).
+│
+│  **Goal:** searching for text a memo shows finds it, including memos already stored with escapes.
+│
+│  **Acceptance criteria**
+│  1. Stored `Call the dentist \[urgent\] before Friday`: `content.contains` finds it for `[urgent]`, `urgent]`, `dentist [` and `dentist [urgent] before`.
+│  2. Likewise `ticket \[ABC-12\]` for `[ABC-12]`; `x \<div>` for `x <div>`; `about \~5 min` for `about ~5`.
+│  3. Queries that match today still match (`urgent`, `[urgent`, `~5 min`), including literal backslashes shown in code spans or blocks.
+│  4. `%`, `_` and `\` in queries stay literal; case-insensitive matching is unchanged.
+│  5. Existing memos are fixed without editing them.
+│  6. Behaviour is the same on SQLite, MySQL and PostgreSQL.
+│
+│  **Test seams:** filter/engine_test.go (rendered SQL per dialect); store/test/memo_filter_test.go (behaviour, SQLite here).
+│
+│  **Out of scope (proposed):** the editor library's serializer; copy-to-clipboard backslash (#6683); snippets (#6643, fixed); semantic search; word or ranked full-text search.
+│
+│  **Open questions for the grill**
+│  1. Where should the fix live: (a) query-time normalization in `filter/`, (b) a stored plain-text column or payload field, (c) editor stops escaping? Why: decides the whole plan; (b) is a schema change (payload field: proto plus backfill) and blocking, (c) is in an external dependency and misses existing memos. Look: filter/render.go:579-642, filter/schema.go, core/memopayload/runner.go, AGENTS.md database rules.
+│  2. Which transformations count: every CommonMark ASCII-punctuation escape, or only some? Also entity references (`\&amp;` is stored for typed `&amp;`), and formatting markers (`**bold** word` searched as `bold word`)? Why: a backslash rule is a simple SQL expression; full "shown text" matching needs stored text. Look: serializer-probe.txt, markdown/markdown.go:200-217, issue text (names `[`, `]`, `<`, `~`).
+│  3. Should raw-source matches be kept (match raw OR normalized)? Why: replacing only would break searches for literal backslashes in code (`\[0-9\]`) and saved views that search the stored form; OR keeps them but affects how `!content.contains(x)` excludes. Look: filter/render.go negation rendering, web/src/pages/MemoViews.tsx.
+│  4. Is it acceptable to change `content.contains` for every caller (saved views, API, MCP, stats, link-memo search), or only UI search? Why: decides filter semantics versus a new function; a new function touches the public filter surface. Look: proto/api/memo_service.proto:320-340, server/mcp/README.md:170, filter/README.md.
+│  5. Do `startsWith`/`endsWith` follow `contains`? Why: they share `renderTextMatch`. Look: filter/render.go:579-595.
+│  6. Do non-content fields using the same renderer (attachment `filename`, `mime_type`) stay raw? Why: they are not Markdown, so the change should probably be limited to memo content by schema. Look: filter/schema.go (`SupportsContains`).
+│  7. Does `content.matches()` stay on raw Markdown? Why: adds or removes `renderRegex` from the change. Look: filter/render.go renderRegex, filter/README.md "Regex".
+│  EOF
+│  } > $H/handoff.md; wc -l $H/handoff.md; ls $H; git -C /home/agent/workspace status --short)
+│
+│  I've written the triage brief and I'm returning the stage result now.
+│
+│  <result>{"status":"passed","summary":"Bug, ready-for-agent; no spec needed, small to medium (grill must pick the mechanism). Reproduced on 9ca67de: the editor library (@usememos/editor 26.12.2) serializes typed `[urgent]` as `\\[urgent\\]`, and `content.contains` runs LIKE on that raw Markdown (filter/render.go:579-595), so `content.contains(\"[urgent]\")` returns 0 on SQLite while `urgent` returns 1. It fails whenever the query spans a stored backslash: `[urgent]`, `urgent]`, `dentist [`, `x <div>`, `about ~5`. Queries that start at the escaped character (`[urgent`, `<div>`, `~5 min`) already match. The serializer also escapes `*`, `_x_`, backticks, `&amp;`, `1.`, `#` and `![` the same way. MySQL/PostgreSQL not run (no Docker); they share the render path. Main questions for the grill: query-time fix in `filter/` vs a stored plain-text column (schema change, blocking) vs changing editor output (leaves existing memos broken); which escapes count; keeping raw-Markdown matches (code spans hold literal backslashes); whether startsWith/endsWith, attachments and matches() are in scope. No browser run; the reporter's UI steps were reproduced at serializer plus store level.","findings":[]}</result>
+│
+●  [triage] Agent stopped
+│
+●  [triage] Capturing session
+│
+◇  Collecting commits
+│
+[2K[1A[2K[1A[2K[1A[2K[G│
+◆  Collecting commits
+│
+◆  [triage] Agent signaled completion after 1 iteration(s).
+│
+◆  Run complete: agent finished after 1 iteration(s).
+│
+│  Context window: 88k
+┌   griller 
+│
+◇  Sandcastle Run ──────────────────────╮
+│                                       │
+│  Agent: griller                       │
+│  Sandbox: docker                      │
+│  Max iterations: 1                    │
+│  Branch: factory-grill-1798471557457  │
+│                                       │
+├───────────────────────────────────────╯
+│
+●  [griller] Iteration 1/1
+│
+◇  Setting up sandbox
+│
+[2K[1A[2K[1A[2K[G[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G│
+◆  Setting up sandbox
+│
+│  mkdir -p '/home/agent/.claude' '/home/agent/.claude/skills' && chown 501:20 '/home/agent/.claude' '/home/agent/.claude/skills'
+│  git config --global --add safe.directory '*' && go mod download && export COREPACK_ENABLE_DOWNLOAD_PROMPT=0 && corepack enable --install-directory /opt/mise-data/shims && cd web && pnpm install --frozen-lockfile
+│
+◆  [griller] Agent started
+│
+◇  Bash(cd /home/agent/workspace; git status --short; git rev-parse HEAD; sed -n 560,720p filter/render.go; cat filter/README.md; rg -n "SupportsContains" filter; D=.factory-output; ls /Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6814/repo/.factory-output/f9944df8-6a1b-45cf-bc30-9b92f1417e55/handoff/)
+│
+◇  Bash(cd /home/agent/workspace; ls docs/design filter store/db/sqlite; sed -n 1,90p store/db/sqlite/functions.go; sed -n 190,240p markdown/markdown.go; rg -n "content\.(contains|matches|startsWith|endsWith)" --glob '!proto/gen/**' --glob '!web/src/types/**' --glob '!**/*_test.go' . | head -40)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 28,60p docs/design/memo-semantic-search.md; sed -n 520,532p docs/design/memo-semantic-search.md; cat web/src/utils/search-match.ts; rg -n "contentSearch|content\.includes|searchMatch|search-match" web/src web/src/lib/offline | head -30; rg -ni "search|filter" web/src/lib/offline/README.md | head; rg -n "REPLACE\(|regexp_replace|REGEXP_REPLACE" --glob '*.go' --glob '*.sql' filter store | head)
+│
+◇  Agent(Q1 where fix lives)
+│
+◇  Bash(cd /home/agent/workspace; cat AGENTS.md; ls . filter core/memopayload store docs docs/design web/src/components/MemoEditor; cat web/package.json)
+│
+◇  Bash(cd /home/agent/workspace; cat filter/README.md filter/MAINTENANCE.md; grep -rnEi 'contains|like|lower|unicode' filter/render.go filter/schema.go | head -80)
+│
+◇  Bash(cd /home/agent/workspace; grep -rnEi 'escape|backslash|\\\\\[|getMarkdown|@tiptap/markdown|tiptap-markdown' web/src web/tests core/memopayload store filter server internal plugin proto/store 2>/dev/null --include=*.ts --include=*.tsx --include=*.go --include=*.proto | grep -vE '\.pb\.|_pb\.' | grep -iE 'markdown|escape|backslash|bracket|tilde' | head -80; grep -rniE 'search|markdown|escap|plain.?text' docs | head -40)
+│
+◇  Agent(Q2 which transformations count)
+│
+◇  Bash(cd /home/agent/workspace; ls; ls web/node_modules/@usememos/editor web/node_modules/@usememos/editor/dist markdown web/src/components/MemoEditor filter; ls -R markdown | head -60)
+│
+◇  Bash(cd /home/agent/workspace; cat core/memopayload/runner.go; sed -n 580,660p filter/render.go; sed -n 110,135p filter/schema.go; grep -rn memos_unicode_lower store --include=*.go | head; grep -n 'content.contains\|payload' -i store/memo.go | head -20; cat proto/store/memo.proto | sed -n 1,60p)
+│
+◇  Bash(cd /home/agent/workspace; cat docs/design/memo-attachment-filters.md | sed -n 25,240p; sed -n 25,75p docs/design/memo-semantic-search.md)
+│
+◇  Bash(cd /home/agent/workspace; grep -rniE "escape|entit|unescape|&amp;|&lt;|&nbsp" web/node_modules/@usememos/editor/README.md markdown filter web/src/components/MemoEditor | head -100; grep -rnoiE ".{0,80}(escapeMarkdown|encodeHtml|escapeHtml|&lt;|&amp;|&nbsp;|\.escape\().{0,80}" web/node_modules/@usememos/editor/dist --include=*.js | head -60)
+│
+◇  Agent(Q3 keep raw-source matches)
+│
+◇  Bash(cd /home/agent/workspace; cat web/src/components/MemoEditor/README.md; cat web/src/lib/memo-ast.ts | sed -n 20,80p; grep -rn '@usememos/editor' web/src web/tests AGENTS.md web/vite* web/pnpm-workspace.yaml| head -20; ls web/node_modules/@usememos/editor web/node_modules/@usememos/editor/dist; grep -rn '\\\\\[\|\\\\<\|\\\\~' web/tests markdown filter store/test --include=*.ts --include=*.tsx --include=*.go | head -30)
+│
+◇  Bash(cd /home/agent/workspace; cat web/node_modules/@usememos/editor/README.md; grep -nE 'escape' web/node_modules/@usememos/editor/dist/types/*.d.ts web/node_modules/@usememos/editor/dist/types/**/*.d.ts | head -30)
+│
+◇  Bash(cd /home/agent/workspace; grep -rn "contains" --include=*.go --include=*.md internal/filter plugin/filter store/test docs/design server 2>/dev/null | head -150; find . -name render.go -path '*filter*' -not -path './node_modules/*'; ls docs/design web/tests web/src/utils)
+│
+◇  Bash(cd /home/agent/workspace/web; grep -rnE "content\.contains|\.contains\(\"|search-match|contentSearch" src tests | head -60)
+│
+◇  Agent(Q4 scope of callers)
+│
+◇  Bash(cd /home/agent/workspace; grep -rnE 'contains\(' filter/*_test.go store/test/memo_filter_test.go | head -20; grep -rnE '\\\\\\?[\[<~]' filter store/test markdown/*_test.go | head; grep -rniE 'searchHighlight|highlight' web/src/components/MemoEditor/view/*.ts* | head; grep -rn 'ExtractAll\|func.*Text\b\|PlainText\|Snippet' markdown/markdown.go store/memo.go server/api/memo_service_converter.go | head -20; ls store/migration/sqlite | tail -3; grep -n 'content' store/migration/sqlite/LATEST.sql | head; grep -rn 'content.contains' server web/src --include=*.go --include=*.ts* | grep -v _test | head -20; sed -n 25,40p store/db/sqlite/functions.go; cat CONTEXT.md | head -40)
+│
+◇  Bash(cd /home/agent/workspace/web/node_modules/@usememos/editor; cat package.json | head -30; ls dist/types; wc -l dist/index.js dist/react.js; grep -nE "escape|Escape|entit|encode|&amp;|&lt;|&gt;|&nbsp|#160|\\\\u00a0|getMarkdown|serialize" dist/index.js | cut -c1-220 | head -150; grep -nE "escape|entit|\\\\|literal|round.?trip|normal" README.md)
+│
+◇  Bash(cd /home/agent/workspace; grep -rnIE "content\.contains|contains\(" --include=*.proto --include=*.md --include=*.go --include=*.ts --include=*.tsx proto filter internal server store core web/src docs 2>/dev/null | grep -v _pb | grep -vE "strings\.Contains|assert\.|require\." | head -150; ls . proto/api internal docs/design filter store)
+│
+◇  Bash(cd /home/agent/workspace; cat filter/render.go | grep -n -iE "contains|func |like|NOT|lower|escape|null" | head -150; ls filter; grep -n -iE "contains|escape|backslash|negat|case" filter/README.md)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 200,330p markdown/markdown_test.go; sed -n 620,660p markdown/markdown_test.go; grep -nE "^func|Snippet|Title|plain|util\.|Unescape|Resolve" markdown/markdown.go | head -90)
+│
+◇  Agent(Q5 other text operators)
+│
+◇  Bash(cd /home/agent/workspace/web/node_modules/@usememos/editor; grep -niE 'escap|byte for byte|backslash|normali' README.md; ls . dist/types; grep -rnE 'escape' dist/types | head -20)
+│
+◇  Bash(cd /home/agent/workspace; find . -name README.md -path "*filter*" -not -path "*/node_modules/*"; grep -rnE "\"github.com/usememos/memos/[a-z/]*filter\"|filter\.(DefaultEngine|NewEngine|Engine\b|AppendConditions|Compile|NewSchema|NewAttachmentSchema|NewSystemSchema)|DefaultAttachmentEngine|\.CompileToStatement|\.Compile\(" --include=*.go . ; grep -rnE "Filters\b|\.Filter\b|Filter: |filter:" --include=*.go server core store | grep -v _test | grep -v "\.pb")
+│
+◇  Bash(cd /home/agent/workspace; cat web/src/utils/search-match.ts; grep -rnE "\\\\\\\\|[Bb]ackslash" filter/*.go store/test/memo_filter*_test.go web/tests/search-match*.ts* web/tests/quick-find.test.ts web/tests/memo-views.test.ts web/src/utils/search-match.ts web/src/hooks/useMemoFilters.ts web/src/pages/MemoViews.tsx; sed -n 25,75p docs/design/memo-semantic-search.md; sed -n 515,535p docs/design/memo-semantic-search.md; sed -n 50,105p store/test/memo_filter_test.go; sed -n 1215,1240p store/test/memo_filter_test.go)
+│
+◇  Bash(cd /home/agent/workspace/web/node_modules/@usememos/editor; for pat in 'function uu\(' 'function al\(' 'function hl\('; do :; done; sed -n 55,67p dist/index.js | cut -c1-6000)
+│
+◇  Bash(cd /home/agent/workspace; cat web/src/utils/search-match.ts; cat web/src/components/MemoEditor/view/useSearchMatchHighlight.ts | head -50; sed -n '/func (s \*service) GenerateSnippet/,+60p' markdown/markdown.go; sed -n 195,265p markdown/markdown.go; sed -n 40,60p server/../core/memopayload/runner_test.go; grep -rn 'Backfill(' server/server.go; grep -rn 'RebuildMemoPayload(' server core --include=*.go | grep -v _test)
+│
+◇  Bash(cd /home/agent/workspace; ls filter store/test server proto/api web/src; grep -rnE "startsWith|endsWith|matches\(|contains|size\(" filter store/test server proto/api/v1/*.proto --include=* -I | grep -vE "strings\.Contains|_pb|proto/gen|assert\.|require\." | head -250; wc -l filter/*)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 198,312p markdown/markdown.go; sed -n 376,532p markdown/markdown.go; grep -rnE "@usememos/editor|getMarkdown|markdown=|breaks|autolinks|extensions" web/src/components/MemoEditor --include=*.ts* | head -30; grep -nE "escape|literal|entit|&#|&nbsp" web/node_modules/@usememos/editor/README.md | cut -c1-600; grep -n "content" filter/schema.go | head)
+│
+◇  Bash(cd /home/agent/workspace; cat filter/README.md; cat web/src/utils/search-match.ts; cat filter/MAINTENANCE.md filter/doc.go; grep -niE "filter|search|contains|markdown" proto/api/CHANGELOG.md | head -80)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 20,80p docs/design/memo-semantic-search.md; sed -n 505,540p docs/design/memo-semantic-search.md; sed -n 60,80p proto/api/memo_service.proto; grep -niE "filter|content.*(markdown)|markdown" proto/api/*.proto; sed -n 1,60p server/mcp/catalog.go; sed -n 155,185p server/mcp/README.md)
+│
+◇  Agent(Q6 SQL mechanism per dialect)
+│
+◇  Bash(cd /home/agent/workspace; cat filter/README.md filter/MAINTENANCE.md; sed -n 300,420p filter/render.go; grep -nE "func |TextMatch|Regex|unicode_lower|LIKE" filter/render.go; grep -nE "Name:|Kind|Type:|Contains|Regex|Matches|Column|content|filename|mime" filter/schema.go; sed -n 85,130p filter/parser.go; sed -n 335,440p filter/parser.go)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 160,173p filter/render.go; sed -n 575,643p filter/render.go; sed -n 85,100p filter/README.md; sed -n 295,335p store/test/memo_filter_test.go; sed -n 115,200p web/src/pages/MemoViews.tsx; grep -n -E "escapeFilterValue" -A6 web/src/hooks/useMemoFilters.ts | head -30; grep -rn -E "findSearchMatches|prepareSearchTerms|searchTerms|HighlightTerms" web/src --include=*.ts* | grep -v "utils/search-match"; grep -rn -iE "backslash|\\\\\\\\\[|escape" web/tests/*search* web/tests/markdown-manip* | head; grep -rn "TextMatchCondition\|unicode_lower" --include=*.go filter store | head -20)
+│
+◇  Bash(cd /home/agent/workspace; grep -rniE "webhook" --include=*.go server core store internal | grep -i filter; grep -rnE "Filters|MemoFilter|cel\.|cel-go|ListMemos\(|ListAttachments\(" --include=*.go server core store internal cmd | grep -v _test | grep -v "^store/db/.*AppendConditions"; grep -rniE "filter" server/mcp/*.go | head -40)
+│
+◇  Bash(cd /home/agent/workspace; grep -nE "contains|startsWith|endsWith|matches|size\(|filter|[Mm]arkdown|filename|mime_type|string content|snippet" proto/api/*.proto; grep -rnE "content\.(contains|matches|startsWith|endsWith)|filename\.|mime_type\.|size\(content" web/src server --include=*.ts --include=*.tsx --include=*.go --include=*.md --include=*.json --include=*.yaml| grep -v "_test.go"; sed -n 1,50p store/test/memo_filter_functions_test.go; sed -n 150,345p store/test/memo_filter_test.go; sed -n 40,80p store/test/attachment_filter_test.go; cat store/test/README.md | grep -niE "filter|contain")
+│
+◇  Bash(cd /home/agent/workspace; cat AGENTS.md go.mod docs/design/mariadb-compatibility-testing.md; ls filter store store/db/* store/test internal/testutil store/migration/*)
+│
+◇  Bash(cd /home/agent/workspace; ls web/src/lib/offline; grep -rniE "filter|content|search" web/src/lib/offline | head -60; grep -rnE "filter:|filter =|\.filter = |buildMemoFilter|useMemoFilters|findSearchMatch|search-match|useLinkMemo|memoView\.filter|content\.contains" web/src --include=*.ts --include=*.tsx | grep -vE "\.filter\(|_pb")
+│
+◇  Agent(Q7 web changes needed)
+│
+◇  Bash(cd /home/agent/workspace; grep -rnE "unicode_lower|regexp|REGEXP" store --include=*.go | grep -v _test | head -30; grep -rnE "Snippet|ExtractAll|RenderText|snippet" server/api/memo_service_converter.go; ls internal/markdown 2>/dev/null; grep -rn "attachment.filename\|\.filename}" web/src --include=*.tsx | head)
+│
+◇  Bash(cd /home/agent/workspace; grep -rnE 'RegisterDeterministicScalarFunction|RegisterScalarFunction|RegisterFunction|memos_unicode|REGEXP|regexp_replace|REPLACE\(|GENERATED ALWAYS|STORED|NO_BACKSLASH|sql_mode|ESCAPE|ensureUnicode' --include=*.go --include=*.sql filter store internal server plugin | grep -vE '_pb|proto/gen' | head -150; grep -rnE 'mysql:|mariadb|postgres:|Image|sqlite' store/test/containers.go internal/testutil | head -60)
+│
+◇  Bash(cd /home/agent/workspace; grep -rnE "content\.contains|contentSearch|\.content\.(includes|toLowerCase|match|indexOf|search)|content\.includes|highlight|SearchHighlight" web/src web/tests --include=*.ts --include=*.tsx | grep -v "types/proto"; ls server/api/v1 | grep -iE "sse|memo"; ls web/tests)
+│
+◇  Bash(cd /home/agent/workspace/web; D=node_modules/@usememos/editor/dist/index.js; grep -noP '.{0,40}function (Yd|Zd|Xd)\(.{0,500}' $D | cut -c1-600; grep -noP 'case"details":\{.{0,300}' $D; grep -noP '.{500}escape:"[^"]*".{100}' $D; grep -noP '.{0,60}\bescape:[^,}]{1,30}.{0,30}' $D; grep -noP '.{0,20}(function (af|ff|Ka)\(|(af|Ka)=\{).{0,500}' $D; grep -noP '.{0,100}triggers:\["\\\\\\\\".{0,200}' $D; sed -n 40,135p src/components/MemoEditor/MemoMarkdown.tsx; grep -rn "parseMemoMarkdown\|MEMO_MARKDOWN =\|math(\|footnotes(" src --include=*.ts* | head -20)
+│
+◇  Bash(cd /home/agent/workspace; grep -rnE "search-match|findSearchMatches|prepareSearchTerms" web/src web/tests | head -20; grep -rnE 'content\.(contains|startsWith|endsWith)\(' --include=*_test.go . | grep -E '\\|\[|\*|`\)|#|_' | head -30; grep -rnF '\\[' web/tests | head -15; grep -rniE "backslash" web/tests web/src docs/design --include=*.ts --include=*.tsx --include=*.md | head -30; grep -rnF 'content.contains' filter/*_test.go | head -30)
+│
+◇  Bash(cd /home/agent/workspace/web/src; cat utils/search-match.ts; grep -rnE "search-match|useSearchMatchHighlight|SearchMatch|searchTerms|searchWords|findSearchMatches" --include=*.ts* . )
+│
+◇  Bash(cd /home/agent/workspace; cat docs/design/mariadb-compatibility-testing.md; cat store/db/sqlite/functions.go; sed -n 1,80p store/db/sqlite/sqlite.go; ls filter store/test store/db/* store/migration/*)
+│
+◇  Bash(cd /home/agent/workspace; cat web/src/utils/search-match.ts; grep -rn "search-match\|findSearchTerm\|useSearchHighlight" web/src --include=*.ts* | head; sed -n 320,340p proto/api/memo_service.proto; sed -n 135,142p proto/api/attachment_service.proto; grep -rniE "escap|backslash|rendered|shown|displayed|plain.?text" filter/*.md filter/*.go proto/api/memo_service.proto | head -30; grep -rn "getMemoContentSnippet" -A8 server/api/memo_service_converter.go | grep -A8 func)
+│
+◇  Bash(cd /home/agent/workspace; grep -nE "contains|matches" filter/README.md | head -20; grep -nE "content\.contains|formatting|bold" filter/README.md filter/MAINTENANCE.md | head; grep -n "" markdown/renderer/markdown_renderer.go | grep -E "Text\)|escape" | head)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 311,340p proto/api/memo_service.proto; sed -n 1,30p proto/api/CHANGELOG.md; cat proto/api/README.md | head -40; grep -rn "MemoFilter\b\|MemoFilter:\|MemoFilter =" --include=*.go server core store; sed -n 1,50p server/api/filter_access.go; sed -n 50,135p filter/engine.go; grep -n "ContainsPredicate" -r filter; grep -n "func (r \*renderer) renderContains" -A45 filter/render.go)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 30,100p web/node_modules/@usememos/editor/dist/types/markdown/options.d.ts; grep -n 'byte for byte\|normalized' web/src/components/MemoEditor/README.md web/node_modules/@usememos/editor/README.md | cut -c1-60; for f in AGENTS.md filter/render.go filter/README.md core/memopayload/runner.go docs/design/memo-semantic-search.md docs/design/memo-attachment-filters.md web/src/utils/search-match.ts; do echo "== $f"; grep -nE 'Schema changes require|Proto field changes|Add migrations|Ask before adding|String Matching|Suffix Matches|func \(r \*renderer\) foldedLike|cond.Mode == TextMatchSuffix|const Version|decodes backslash|RefreshMemoDerivedPayload\(ctx|sends one|Changing word search|Word search is untouched|There is no other schema|replaces only|bumps it|No behavior|agrees|same way' $f; done; grep -n '"@usememos/editor"' web/package.json; grep -n 'textValue\|func (s \*service) ExtractAll' markdown/markdown.go | head; grep -n 'split' web/src/components/AppSidebar/QuickFindDialog.tsx web/src/lib/quick-find*.ts 2>/dev/null; grep -n 'content' store/db/mysql/../../migration/mysql/LATEST.sql | head -3)
+│
+◇  Bash(cd /home/agent/workspace/web; cat -n src/components/AppSidebar/QuickFindDialog.tsx | sed -n 15,70p; cat -n src/hooks/useMemoFilters.ts | sed -n 25,130p; cat -n src/components/MemoEditor/edit/hooks/useLinkMemo.ts; cat -n src/components/PagedMemoList/PagedMemoList.tsx | sed -n 320,375p; cat -n tests/offline/offline.spec.ts | sed -n 55,100p)
+│
+◇  Bash(cd /home/agent/workspace; grep -rnE 'filter\.|DefaultEngine|CompileToStatement|AppendConditions|sql\.Open\(' --include=*.go . | grep -vE '^./(proto|web)|^./filter/' ; grep -rnE 'modernc.org/sqlite|go-sql-driver|lib/pq|pgx|testcontainers' go.mod; grep -nE 'sql_mode|multiStatements|DSN|ParseDSN|Params' store/db/mysql/mysql.go store/test/containers.go store/test/store.go)
+│
+◇  Bash(cd /home/agent/workspace; ls server server/api; grep -rnE "contains|SSE|filter|Filter" server/api --include=*sse* | head -40; grep -rniE "sse|EventSource|fetch-event|useLiveMemoRefresh" web/src/hooks web/src/lib web/src/App.tsx web/src/main.tsx | head -30; grep -rnE "offline|outbox" web/src --include=*.ts* -il | head -20; grep -rnE "\.content\b.*(filter|includes|match|test|search)|filter\(.*content" web/src --include=*.ts* | grep -v types/proto)
+│
+◇  Bash(cd /home/agent/workspace; grep -niE "search|filter|offline list|contains" docs/design/offline-mode.md web/src/lib/offline/README.md; grep -niE "filter|search|content\b" web/src/lib/offline/reading-copy.ts | head -30; sed -n 40,75p web/src/components/MemoEditor/edit/hooks/useLinkMemo.ts; grep -rn "prepareSearchTerms\|findSearchMatches\|contentSearch" web/src --include=*.ts* | grep import; grep -rn "buildMemoFilter\|useMemoFilters(" web/src/components/AppSidebar; grep -n "content.contains\|contains" server/api/test/memo*search* 2>/dev/null; grep -rn "instr\|ILIKE\|memos_unicode_lower\|casefold\|cases.Fold" filter/render.go store/db/sqlite/functions.go)
+│
+◇  Bash(cd /home/agent/workspace; grep -rnE 'GENERATED|AS \(.*STORED|VIRTUAL|REPLACE *\(|REGEXP|\\\\\\\\' store/migration store/db; grep -rniE 'MySQL (5|8)|PostgreSQL ?[0-9]+|MariaDB [0-9]+|SQLite [0-9]|minimum|supported version' README.md AGENTS.md store filter docs/design 2>/dev/null | grep -vE '_test.go:.*memo' | head -40; grep -nE 'MySQL|NO_BACKSLASH|CHAR\(|func Test|DialectM|require\.(Equal|Contains).*SQL' filter/engine_test.go | head -70; ls filter; grep -rn 'NO_BACKSLASH' . --include=*.go --include=*.md --exclude-dir=node_modules --exclude-dir=.factory-output)
+│
+◇  Bash(cd /home/agent/workspace/web/src; cat -n components/MemoEditor/view/useSearchMatchHighlight.ts; cat -n components/MemoEditor/view/MemoContentView.tsx | sed -n 40,140p; cat -n contexts/MemoFilterContext.tsx | sed -n 200,230p; cat -n hooks/useLiveMemoRefresh.ts | sed -n '/function handleSSEEvent/,$p')
+│
+◇  Bash(cd /home/agent/workspace; sed -n 579,627p filter/render.go; grep -nE 'case "(contains|matches|size)"|func build(TextMatch|Matches)|SupportsContains|does not support' filter/parser.go; grep -rn "func (s \*APIService) getMemoContentSnippet" -A10 server; grep -rn "func.*GenerateSnippet" -A15 internal pkg plugin 2>/dev/null | head -30; grep -rnE "findSearchMatches|prepareSearchTerms|search-match" web/src web/tests 2>/dev/null | head; grep -rnE "content\.(contains|startsWith)|highlight" web/src/hooks/useMemoFilters.ts; grep -rn "size(filename\|size(mime" filter store server; grep -rnF '\[' store/test/*filter* filter/*_test.go | head)
+│
+◇  Bash(cd /home/agent/workspace/server/api; cat -n sse_hub.go | sed -n 1,80p; cat -n sse_hub.go | grep -niE "filter|content|publish"; cat -n ../../web/tests/search-match.test.ts; cat -n ../../web/tests/link-memo-search.test.ts | sed -n 15,60p; grep -rnE "content|filter" ../../web/src/sw/sw.ts | head -20; grep -rnE "contentSearch|content\.contains|useContentSearchTerms|useMemoFilters|buildMemoFilter" ../../web/src --include=*.ts* | grep -v "^../../web/src/types")
+│
+◇  Bash(cd /home/agent/workspace; sed -n 25,120p docs/design/mariadb-compatibility-testing.md; sed -n 20,100p store/db/mysql/mysql.go)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 90,115p filter/README.md; cat filter/MAINTENANCE.md; sed -n 409,470p filter/engine_test.go; sed -n 556,640p filter/engine_test.go; sed -n 780,800p filter/engine_test.go; grep -n 'import\|modernc\|store/db\|memos_unicode\|^	_' filter/engine_test.go | head -20; sed -n 1,30p store/db/sqlite/memo_validation_test.go)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 20,30p docs/design/offline-mode.md; sed -n 740,850p docs/design/offline-mode.md; sed -n 615,640p filter/render.go; sed -n 195,215p store/db/sqlite/user.go; grep -rn "MemoFilter" --include=*_test.go . | head; grep -rn "findSearchMatches\|prepareSearchTerms\|search-match" web/src web/tests 2>/dev/null | grep import; grep -n "content" filter/schema.go | head; grep -niE "markdown|source|raw|content\.contains" CONTEXT.md)
+│
+◇  Bash(cd /home/agent/workspace; grep -nE 'GENERATED|STORED|VIRTUAL| AS \(' -ri store/migration; grep -rnE 'REPLACE\(' -i store/migration store/db | head; grep -rnE "'[^']*\\\\[^']*'" store/migration store/db filter/render.go filter/schema.go| head -20; grep -n 'CREATE TABLE `\?memo`\? ' -A20 store/migration/{sqlite,mysql,postgres}/LATEST.sql; grep -rn 'sql.Open("sqlite"' --include=*.go . )
+│
+◇  Bash(cd /home/agent/workspace; sed -n 311,330p proto/api/memo_service.proto; sed -n 92,100p proto/api/attachment_service.proto; grep -rn ") GenerateSnippet(" -A20 --include=*.go . | head -40; sed -n 125,212p web/src/pages/MemoViews.tsx; grep -n -A14 '"filter-reference\|"reference"' web/src/locales/en.json | grep -iE "contain|start|end|match|size|content" ; grep -rn "DefaultAttachmentEngine" --include=*.go . | head)
+│
+◇  Bash(cd /home/agent/workspace; D=web/node_modules/@usememos/editor/dist/index.js; for p in 'function uu(' 'function rr(' 'function hl(' 'function fu(' 'function hu(' 'function Zd(' 'function Yd(' 'function Xd(' 'function lu(' 'case"paragraph":a=' 'case"details":{let' 'var af=' 'escape:"$"' 'function yu(' 'function pl('; do echo "$p $(grep -nF "$p" $D | cut -d: -f1 | tr '\n' ' ')"; done; grep -nE 'name: +"(backslash escapes|entity and numeric|escaped ampersand|escaped backslash before|backslash before a letter|code span keeps backslashes|h1 with backslash|h1 with entity|h1 with code span)' markdown/markdown_test.go; grep -nE "^func (textValue|codeSpanText|extractTextFromNode)|func \(s \*service\) GenerateSnippet|case \*gast.AutoLink|node.URL|node.Label|WalkSkipChildren|Title = extract" markdown/markdown.go; sed -n 115,125p filter/schema.go)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 368,376p markdown/markdown.go; sed -n 397,500p markdown/markdown.go; grep -n -B1 -A3 '"content-search"\|"starts-with"\|"regex"\|"long"' web/src/locales/en.json; grep -n "size(content)" -r filter/*_test.go store/test | head)
+│
+◇  Bash(cd /home/agent/workspace/web; grep -rnE "outbox|queued|pending|hasFilters|isFiltered" src/components/PagedMemoList/*.ts* src/hooks/useMemoQueries.ts src/lib/query-persist* 2>/dev/null | head -40; grep -rnE '\\\\\[|\\\\\]|backslash|escap' tests/memo-content-view.test.tsx tests/search-match-highlight.test.tsx; cat -n tests/search-match-highlight.test.tsx | sed -n 30,73p)
+│
+◇  Bash(cd /home/agent/workspace; grep -n -A22 "^func textValue\|^func codeSpanText" markdown/*.go; grep -n "func textValue\|func codeSpanText" -r markdown; grep -n "GenerateSnippet" markdown/markdown.go; grep -n "attachment.*[Mm]arkdown\|filename.*[Mm]arkdown" -ri proto/api/*.proto web/src/components/AttachmentLibrary | head)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 25,75p store/db/sqlite/sqlite.go; sed -n 120,160p store/test/containers.go; sed -n 228,245p store/test/containers.go; sed -n 1,30p store/test/README.md; grep -rniE 'postgres(ql)? ?v?1[0-9]|mysql ?(5|8)\.|sql_mode' --include=*.md --include=*.go --include=*.sql filter store internal/testutil AGENTS.md docs/design/mariadb-compatibility-testing.md; grep -nE 'content\.|db\.Query|db\.Exec\(`CREATE' filter/engine_test.go | sed -n 1,60p; sed -n 1085,1125p filter/engine_test.go)
+│
+◇  Bash(cd /home/agent/workspace; grep -nE 'memo-code|consistent with contains|func TestMemoFilter(ContentStartsWith|ContentEndsWith|ContentMatches|StartsWith|SizeContent|ContentContains|ContentCase)' store/test/memo_filter*_test.go; sed -n 69,73p proto/api/memo_service.proto; grep -n "func TestAttachmentFilter\(FilenameStartsWith\|.*EndsWith\|.*Matches\)" store/test/attachment_filter_test.go; sed -n 76,79p web/src/components/MemoPreview/MemoPreview.tsx)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 1,25p proto/api/CHANGELOG.md; sed -n 250,305p store/test/memo_filter_test.go; rg -n "Status:" docs/design/memo-semantic-search.md; rg -n "memos_unicode_lower|ensureUnicodeLowerRegistered" --glob '*.go' store filter; git status --short)
+│
+◇  Bash(ls -td ~/.claude/projects/*/*/subagents 2>/dev/null | head -3; ls -t ~/.claude/projects/*/*/subagents 2>/dev/null | head -20; ls -la /Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6814/repo/.factory-output/f9944df8-6a1b-45cf-bc30-9b92f1417e55/handoff/02-grill/)
+│
+│  Seven answerers have reported; I'm now saving their full answers and writing the decision log and updated brief.
+│
+◇  Bash(H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6814/repo/.factory-output/f9944df8-6a1b-45cf-bc30-9b92f1417e55/handoff/02-grill; mkdir -p $H/answers; python3 -I - "$H" <<'EOF'
+│  import json,glob,os,sys
+│  base=os.path.expanduser("~/.claude/projects/-home-agent-workspace/2ced7d34-37fd-43f7-b4e4-f275c348caee/subagents")
+│  for f in glob.glob(base+"/*.jsonl"):
+│      meta=json.load(open(f[:-6]+".meta.json"))
+│      desc=meta.get("description","")
+│      if not desc.startswith("Q"): continue
+│      texts=[]
+│      for line in open(f):
+│          m=json.loads(line).get("message",{})
+│          if m.get("role")=="assistant" and isinstance(m.get("content"),list):
+│              for c in m["content"]:
+│                  if c.get("type")=="text": texts.append(c["text"])
+│                  elif c.get("type")=="tool_use" and c["name"]=="SubagentHandBack": texts.append(json.dumps(c["input"]) if "message" not in c["input"] else c["input"]["message"])
+│      n=desc.split()[0].lower()
+│      open(f"{sys.argv[1]}/answers/{n}.md","w").write(f"# {desc}\n\n{texts[-1] if texts else ''}\n")
+│  EOF
+│  wc -c $H/answers/*)
+│
+◇  Bash(H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6814/repo/.factory-output/f9944df8-6a1b-45cf-bc30-9b92f1417e55/handoff/02-grill; cat > $H/handoff.md <<'EOF'
+│  # grill handoff
+│  Status: passed: 9 decisions from 7 grounded answerers, no blocking question; path `diagnose`.
+│
+│  ## Summary
+│  Passed, nothing blocks; path `diagnose`. Fix at query time in `filter/` (no proto, schema, web or editor change): for memo `content` only, `contains`/`startsWith`/`endsWith` match the raw Markdown OR the content with CommonMark backslash escapes removed (a `\` before any ASCII punctuation is dropped, `\\` becomes one `\`, paired left to right). The raw match stays, so code spans, source-style queries and today's hits still work; `!content.contains(x)` therefore also excludes escaped memos. SQLite: a Go scalar function registered beside `memos_unicode_lower`. MySQL/MariaDB and PostgreSQL: nested REPLACE (or an equivalent with identical results) using bound or CHAR()/chr() backslashes; these cannot be run here (UNVERIFIED). `matches()`, `size()`, attachment `filename`/`mime_type` and formatting markers (`**bold** word` as `bold word`) are unchanged. The stored plain-text payload field was rejected because it needs a proto change, which the gate rule makes blocking. Counts: 7 asked; 9 logged rows: 2 changed-plan, 2 confirmed, 5 unknown-reversible, 0 unknown-irreversible.
+│
+│  ## Intent
+│  Make searching for text a memo shows find it (issue: "searching for text that the memo shows finds the memo"), including memos already stored with editor escapes, and settle from sources every question that changes the code.
+│
+│  ## Decisions
+│  See the decision log in Stage output. Deviations from triage:
+│  - Triage AC2/issue list only `[ ] < ~`; widened to every ASCII-punctuation escape, because the serializer escapes many more (answers/q2.md) and `markdown/markdown.go:198-216` already defines shown text that way.
+│  - Triage said "no doc says search is meant to match Markdown source": confirmed, and no doc says the opposite either (answers/q4.md).
+│  - answers/q1.md inferred option (b), a payload field. Rejected: factory-conventions: "if a change truly needs a proto change, that is a blocking decision"; buf is not installed; option (a) meets the requirement without it ("prefer the existing convention with the smallest change").
+│
+│  Lines relied on from triage: "It fails whenever the query spans a stored backslash"; "Queries that start at the escaped character (`[urgent`, `<div>`, `~5 min`) already match."
+│
+│  ## Constraints
+│  - `filter/` imports only `internal/`; the SQLite function lives in `store/db/sqlite/` and `filter/` only names it (as with `memos_unicode_lower`, filter/render.go:635).
+│  - Dialect logic stays in filter/render.go (filter/MAINTENANCE.md). MariaDB stays on the MySQL dialect, no version detection (docs/design/mariadb-compatibility-testing.md:18-20).
+│  - No SQL literal may depend on NO_BACKSLASH_ESCAPES (filter/render.go:603-606).
+│  - `renderTextMatch` is shared with attachment fields (filter/schema.go:409-422): gate the new behaviour on a memo-content schema property.
+│  - LIKE metacharacter escaping of the query, per-dialect case folding and endsWith newline trimming stay (filter/render.go:579-662).
+│  - `?` dialects need the pattern bound once per placeholder.
+│  - Stored content is never rewritten. No proto, migration, web or dependency change.
+│
+│  ## Files
+│  Read only; repository unchanged (`git status` clean).
+│  - filter/render.go:579-662 text match, folding, escaping
+│  - filter/schema.go:117-123, 409-422 content and attachment fields
+│  - filter/README.md:89-93 String Matching (needs an update)
+│  - filter/engine_test.go:559-585 per-dialect SQL assertions
+│  - store/db/sqlite/functions.go:25-48, sqlite.go:30-36 function registration
+│  - store/test/memo_filter_test.go:250-300 startsWith/endsWith behaviour
+│  - markdown/markdown.go:198-260 shown text of text nodes and code spans
+│  - proto/api/CHANGELOG.md:1-7 what gets an entry
+│  - docs/design/memo-semantic-search.md:3 "Status: Proposed"
+│
+│  ## Evidence
+│  - Seven read-only Explore subagents, full reports in answers/q1.md to q7.md (extracted from their transcripts). They ran no tests.
+│  - `git rev-parse HEAD` = 9ca67de7f; `git status --short` empty.
+│  - No tests run in this stage; reproduction is triage's (01-triage/go-probe.txt).
+│  - Line citations from answerers were spot-checked only for filter/render.go, filter/README.md, markdown/markdown.go and store/test/memo_filter_test.go; the rest are unchecked.
+│
+│  ## Open questions
+│  None blocking. UNVERIFIED:
+│  - MySQL, MariaDB and PostgreSQL SQL (no Docker here), including whether CHAR(92) inside REPLACE keeps the column's collation and case folding.
+│  - That `[urgent]` is highlighted in the rendered result (web highlighting matches per DOM text node, web/src/components/MemoEditor/view/useSearchMatchHighlight.ts:38-45).
+│  - Cost of the REPLACE chain on large instances (search already scans with LIKE).
+│  - Browser reproduction.
+│
+│  ## Failed attempts
+│  None.
+│
+│  ## Next stage must
+│  1. Write the failing test first (triage's Stage output has one), then implement the Stage output below.
+│  2. Run `go test ./filter/... ./store/...` and `go vet ./...`, full `go test ./...` once; report MySQL/PostgreSQL as not run.
+│  3. Review the MySQL/PostgreSQL SQL text by hand and assert it in filter/engine_test.go.
+│  4. In the browser check, confirm the memo is found for `[urgent]` and note whether the highlight covers it (no web change expected).
+│  5. State in the PR the semantics change for API/saved views/MCP, including negation.
+│
+│  ## Stage output
+│
+│  ### Decision log
+│  | # | question | outcome | answer or default | source | how to reverse | cost |
+│  | --- | --- | --- | --- | --- | --- | --- |
+│  | 1 | Where does the fix live? | unknown-reversible | Query time, `filter/`. Rejected: payload field/column (proto or schema change: blocking), editor change (external package, misses existing memos) | answers/q1.md; factory-conventions gate rule; web/package.json:32 | Revert the renderer branch; nothing stored | low |
+│  | 2 | Which differences count? | changed-plan | All CommonMark backslash escapes before ASCII punctuation; `\\` shows one `\`; backslash before anything else stays. Typed `&amp;` (stored `\&amp;`) is covered by this; entities are not decoded | markdown/markdown.go:198-216; markdown/markdown_test.go:227-266; answers/q2.md | Change the character set in the SQL/Go function | low |
+│  | 3 | Formatting markers and numeric entities (`&#N;`)? | unknown-reversible | Out of scope: the issue's title, examples and cause are escapes | answers/q2.md ("unknown") | Add later, e.g. with a stored plain-text field | medium |
+│  | 4 | Keep raw matches? | unknown-reversible | Yes: raw OR unescaped. Keeps code-span backslashes, source queries and current hits. Accepted: `[0-9]` also finds code holding `\[0-9\]`; negation excludes on either form | filter/README.md:89-91; filter/render.go:164-173; answers/q3.md | Drop the raw operand | low |
+│  | 5 | Every caller, or UI only? | unknown-reversible | Change `content.contains` itself (UI, saved views, API, MCP, link search, stats, semantic-search filter). No new function, no UI-only path. No CHANGELOG entry: a widening bug fix, not a schema/route break | answers/q4.md (contract undocumented); proto/api/CHANGELOG.md:3-5 | Revert; or add a CHANGELOG line if a reviewer counts negation as a behaviour break | low |
+│  | 6 | startsWith/endsWith too? matches(), size()? | unknown-reversible | startsWith/endsWith follow contains (shared path, documented together, "consistent with contains()"); raw OR keeps the endsWith("```") test. matches() and size() stay on raw: regex and length are not the issue's search | filter/render.go:579-595; store/test/memo_filter_test.go:256,300; answers/q5.md | Gate by TextMatchMode, or extend to regex | low |
+│  | 7 | Attachment filename/mime_type? | confirmed | Unchanged; not Markdown | proto/api/attachment_service.proto:94-99; answers/q5.md | n/a | low |
+│  | 8 | SQL mechanism per dialect? | changed-plan | SQLite: Go scalar function (left-to-right unescape). MySQL/MariaDB: nested REPLACE, avoiding ICU/PCRE regex differences: first `\\` to a placeholder that cannot occur in text (e.g. CHAR(1)), then each `\X` to `X`, then placeholder to `\`. PostgreSQL: same chain, or `regexp_replace` if results are identical | store/db/sqlite/functions.go:30-47; filter/render.go:603-606; answers/q6.md | Swap the helper's SQL | low |
+│  | 9 | Web changes needed? | confirmed | None: Quick Find, filters and link search send words to the server; no client-side content filtering | QuickFindDialog.tsx:26; useMemoFilters.ts:61-64; answers/q7.md | n/a | low |
+│
+│  Counts: 7 questions asked (one answerer each, one round; rows 3 and 7 came out of the Q2 and Q5 answers) giving 9 rows: changed-plan 2, confirmed 2, unknown-reversible 5, unknown-irreversible 0.
+│
+│  ### Updated brief
+│  Bug. Cause: the editor stores punctuation with CommonMark backslash escapes and `content.contains` matches the stored Markdown.
+│  Change:
+│  - filter/schema.go: mark memo `content` as Markdown (attachment fields not marked).
+│  - filter/render.go `renderTextMatch`: for marked fields, render `(<raw folded LIKE> OR <unescaped folded LIKE>)` for all three modes, with endsWith newline trimming on both; the query is not unescaped. Optionally guard the second operand on the content containing a backslash.
+│  - store/db/sqlite/functions.go + sqlite.go: register a deterministic-behaviour unescape function (name e.g. `memos_markdown_unescape`), NULL-safe.
+│  - filter/README.md "String Matching": document it.
+│  - Tests: filter/engine_test.go (SQL per dialect; attachment fields unaffected), store/test/memo_filter_test.go (behaviour), a unit test for the SQLite function in store/db/sqlite/functions_test.go.
+│
+│  Acceptance criteria:
+│  - AC-1: stored `Call the dentist \[urgent\] before Friday` is found by `content.contains` for `[urgent]`, `urgent]`, `dentist [`, `dentist [urgent] before`, case-insensitively.
+│  - AC-2: likewise `ticket \[ABC-12\]` for `[ABC-12]`; `x \<div>` for `x <div>`; `about \~5 min` for `about ~5`; and another punctuation escape such as `\*x\*` for `*x*`.
+│  - AC-3: stored `a \\[b` is found by `\[b` (shown text) and the pairing is left to right; a backslash before a letter or digit is kept.
+│  - AC-4: queries matching today still match (`urgent`, `[urgent`, `~5 min`, `\[urgent\]`), including literal backslashes in code spans/blocks.
+│  - AC-5: `%`, `_`, `\` in queries stay literal.
+│  - AC-6: `startsWith` and `endsWith` match shown text the same way; existing endsWith tests pass unchanged.
+│  - AC-7: `!content.contains("[urgent]")` excludes the escaped memo.
+│  - AC-8: existing memos are fixed without edits, backfill or migration.
+│  - AC-9: `matches()`, `size(content)` and attachment `filename`/`mime_type` SQL are unchanged.
+│  - AC-10: SQLite, MySQL/MariaDB and PostgreSQL render equivalent logic (SQL asserted for all; behaviour run on SQLite only here).
+│
+│  Out of scope: editor serializer, copy backslash (#6683), formatting markers, numeric entities, hard line breaks, semantic or ranked search, web changes.
+│
+│  ### Path
+│  `diagnose`: a bug with a recorded, red-capable reproduction (01-triage). Behaviour decisions are written above, so no separate spec is needed.
+│  EOF
+│  git -C /home/agent/workspace status --short)
+│
+◇  Bash(H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6814/repo/.factory-output/f9944df8-6a1b-45cf-bc30-9b92f1417e55/handoff/02-grill/handoff.md; sed -i 's/^- AC-3: stored `a \\\\\[b` is found by `\\\[b` (shown text)/- AC-3: stored `a \\\\[b` (shows `a \\[b`) is found by `a \\[b`/' $H; grep -n "AC-3" $H)
+│
+│  <result>{"status":"passed","summary":"Passed, nothing blocks; path `diagnose`. Fix at query time in `filter/` (no proto, schema, web or editor change): for memo `content` only, `contains`/`startsWith`/`endsWith` match the raw Markdown OR the content with CommonMark backslash escapes removed (a `\\` before any ASCII punctuation is dropped, `\\\\` becomes one `\\`, paired left to right). The raw match stays, so code spans, source-style queries and today's hits still work; `!content.contains(x)` therefore also excludes escaped memos. SQLite: a Go scalar function registered beside `memos_unicode_lower`. MySQL/MariaDB and PostgreSQL: nested REPLACE (or an equivalent with identical results) using bound or CHAR()/chr() backslashes; these cannot be run here (UNVERIFIED). `matches()`, `size()`, attachment `filename`/`mime_type` and formatting markers (`**bold** word` as `bold word`) are unchanged. The stored plain-text payload field was rejected because it needs a proto change, which the gate rule makes blocking. Counts: 7 asked; 9 logged rows: 2 changed-plan, 2 confirmed, 5 unknown-reversible, 0 unknown-irreversible.","findings":[]}</result>
+│
+●  [griller] Agent stopped
+│
+●  [griller] Capturing session
+│
+◇  Collecting commits
+│
+[2K[1A[2K[1A[2K[1A[2K[G│
+◆  Collecting commits
+│
+◆  [griller] Agent signaled completion after 1 iteration(s).
+│
+◆  Run complete: agent finished after 1 iteration(s).
+│
+│  Context window: 88k
+┌   builder 
+│
+◇  Sandcastle Run ─────────────────────────╮
+│                                          │
+│  Agent: builder                          │
+│  Sandbox: docker                         │
+│  Max iterations: 1                       │
+│  Branch: factory-diagnose-1798471777398  │
+│                                          │
+├──────────────────────────────────────────╯
+│
+●  [builder] Iteration 1/1
+│
+◇  Setting up sandbox
+│
+[2K[1A[2K[1A[2K[G[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G│
+◆  Setting up sandbox
+│
+│  mkdir -p '/home/agent/.claude' '/home/agent/.claude/skills' && chown 501:20 '/home/agent/.claude' '/home/agent/.claude/skills'
+│  git config --global --add safe.directory '*' && go mod download && export COREPACK_ENABLE_DOWNLOAD_PROMPT=0 && corepack enable --install-directory /opt/mise-data/shims && cd web && pnpm install --frozen-lockfile
+│
+◆  [builder] Agent started
+│
+│  **Ticket:** "Search does not find text with square brackets typed in the editor". I'll start with the prior handoffs and the code they cite.
+│
+◇  Bash(cd /home/agent/workspace; git status --short; git rev-parse HEAD; H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6814/repo/.factory-output/f9944df8-6a1b-45cf-bc30-9b92f1417e55/handoff; cat $H/02-grill/answers/q2.md $H/02-grill/answers/q6.md; sed -n 540,700p filter/render.go; rg -n "SupportsContains|memos_unicode_lower|unicode_lower" --type go -g '!proto/gen')
+│
+◇  Bash(cd /home/agent/workspace; sed -n 1,140p store/db/sqlite/functions.go; sed -n 20,45p store/db/sqlite/sqlite.go; sed -n 1,140p filter/schema.go; sed -n 395,430p filter/schema.go; sed -n 540,600p filter/engine_test.go; sed -n 240,320p store/test/memo_filter_test.go; cat filter/README.md; sed -n 190,230p markdown/markdown.go)
+│
+◇  Bash(cd /home/agent/workspace; which mysqld mariadbd postgres pg_ctl docker; ls /usr/lib/postgresql 2>/dev/null; rg -n "TextMatchCondition|\.Eval\(" --type go -g '!proto/gen' -g '!*_test.go'; rg -n "func Test.*(Unicode|Lower)|^func " store/db/sqlite/functions_test.go | head; sed -n 1,60p store/test/memo_filter_test.go; rg -n "func NewMemoFilterTestContext|func \(.*\) ListWithFilter" -A20 store/test/filter_helpers_test.go)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 85,200p server/api/filter_access.go)
+│
+◇  Bash(cd /home/agent/workspace; cat > store/test/memo_filter_escape_test.go <<'EOF'
+│  package test
+│
+│  import (
+│  	"testing"
+│
+│  	"github.com/stretchr/testify/require"
+│  )
+│
+│  // The editor stores punctuation with CommonMark backslash escapes, so text
+│  // matching must find what a memo shows as well as what it stores.
+│  func TestMemoFilterContentMatchesEscapedText(t *testing.T) {
+│  	t.Parallel()
+│  	tc := NewMemoFilterTestContext(t)
+│  	defer tc.Close()
+│
+│  	tc.CreateMemo(NewMemoBuilder("memo-urgent", tc.User.ID).Content("Call the dentist \\[urgent\\] before Friday\n"))
+│  	tc.CreateMemo(NewMemoBuilder("memo-ticket", tc.User.ID).Content("ticket \\[ABC-12\\]\n"))
+│  	tc.CreateMemo(NewMemoBuilder("memo-tag", tc.User.ID).Content("x \\<div>\n"))
+│  	tc.CreateMemo(NewMemoBuilder("memo-tilde", tc.User.ID).Content("about \\~5 min\n"))
+│  	tc.CreateMemo(NewMemoBuilder("memo-star", tc.User.ID).Content("\\*x\\*\n"))
+│  	// Shows "a \[b": an escaped backslash followed by an escaped bracket.
+│  	tc.CreateMemo(NewMemoBuilder("memo-backslash", tc.User.ID).Content(`a \\\[b`))
+│  	// Shows "p \[q": an escaped backslash followed by a bare bracket.
+│  	tc.CreateMemo(NewMemoBuilder("memo-pair", tc.User.ID).Content(`p \\[q`))
+│  	// A backslash before a letter or digit is shown.
+│  	tc.CreateMemo(NewMemoBuilder("memo-path", tc.User.ID).Content(`C:\new\1 \[x\]`))
+│  	tc.CreateMemo(NewMemoBuilder("memo-code", tc.User.ID).Content("`\\[0-9\\]`\n"))
+│  	tc.CreateMemo(NewMemoBuilder("memo-like", tc.User.ID).Content("100\\_% \\[done\\]"))
+│
+│  	for _, test := range []struct {
+│  		filter string
+│  		want   []string
+│  	}{
+│  		{`content.contains("[urgent]")`, []string{"memo-urgent"}},
+│  		{`content.contains("urgent]")`, []string{"memo-urgent"}},
+│  		{`content.contains("dentist [")`, []string{"memo-urgent"}},
+│  		{`content.contains("Dentist [URGENT] before")`, []string{"memo-urgent"}},
+│  		{`content.contains("[ABC-12]")`, []string{"memo-ticket"}},
+│  		{`content.contains("x <div>")`, []string{"memo-tag"}},
+│  		{`content.contains("about ~5")`, []string{"memo-tilde"}},
+│  		{`content.contains("*x*")`, []string{"memo-star"}},
+│  		{`content.contains("a \\[b")`, []string{"memo-backslash"}},
+│  		{`content.contains("a [b")`, nil},
+│  		{`content.contains("p \\[q")`, []string{"memo-pair"}},
+│  		{`content.contains("p [q")`, nil},
+│  		{`content.contains("C:\\new\\1 [x]")`, []string{"memo-path"}},
+│  		{`content.contains("C:new")`, nil},
+│  		// Text that matches the stored Markdown still matches.
+│  		{`content.contains("urgent")`, []string{"memo-urgent"}},
+│  		{`content.contains("[urgent")`, []string{"memo-urgent"}},
+│  		{`content.contains("~5 min")`, []string{"memo-tilde"}},
+│  		{`content.contains("\\[urgent\\]")`, []string{"memo-urgent"}},
+│  		{`content.contains("\\[0-9\\]")`, []string{"memo-code"}},
+│  		// LIKE wildcards stay literal.
+│  		{`content.contains("100_% [done]")`, []string{"memo-like"}},
+│  		{`content.contains("[%]")`, nil},
+│  		{`content.contains("[_rgent]")`, nil},
+│  		{`content.startsWith("ticket [abc")`, []string{"memo-ticket"}},
+│  		{`content.endsWith("[ABC-12]")`, []string{"memo-ticket"}},
+│  		{`content.endsWith("[abc-12]\n")`, []string{"memo-ticket"}},
+│  		{`content.startsWith("[urgent]")`, nil},
+│  		{`content.endsWith("[urgent]")`, nil},
+│  	} {
+│  		require.ElementsMatch(t, test.want, uids(tc.ListWithFilter(test.filter)), test.filter)
+│  	}
+│
+│  	negated := uids(tc.ListWithFilter(`!content.contains("[urgent]")`))
+│  	require.NotContains(t, negated, "memo-urgent")
+│  	require.Len(t, negated, 9)
+│  }
+│  EOF
+│  L=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6814/repo/.factory-output/f9944df8-6a1b-45cf-bc30-9b92f1417e55/handoff/03-diagnose
+│  go test ./store/test/ -run 'TestMemoFilterContentMatchesEscapedText$' -count=1 > $L/red.log 2>&1; echo exit $?; rg -v SKIP $L/red.log | tail -30)
+│
+◇  Bash(cd /home/agent/workspace; L=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6814/repo/.factory-output/f9944df8-6a1b-45cf-bc30-9b92f1417e55/handoff/03-diagnose; rg -n -B5 -A15 "MatchesEscapedText" $L/red.log | head -60; sed -n 15,70p store/test/main_test.go)
+│
+│  It's red, and the symptom is the bug itself: `[urgent]` returns nothing. I'll tighten the loop with `DRIVER=sqlite`, which skips the three drivers that need Docker, then add the fix.
+│
+◇  Bash(cd /home/agent/workspace; L=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6814/repo/.factory-output/f9944df8-6a1b-45cf-bc30-9b92f1417e55/handoff/03-diagnose
+│  DRIVER=sqlite go test ./store/test/ -run 'TestMemoFilterContentMatchesEscapedText$' -count=1 > $L/red.log 2>&1; echo exit $?; rg -v INFO $L/red.log
+│  python3 - <<'EOF'
+│  def sub(p, a, b, n=1):
+│      s = open(p).read()
+│      assert s.count(a) == n, (p, a, s.count(a))
+│      open(p, 'w').write(s.replace(a, b))
+│
+│  p = 'filter/schema.go'
+│  sub(p, '''	SupportsContains     bool
+│  ''', '''	SupportsContains     bool
+│  	// Markdown marks a text field holding Markdown source, so that text
+│  	// matching also reads it without its backslash escapes.
+│  	Markdown             bool
+│  ''')
+│  sub(p, '''			SupportsContains: true,
+│  			Expressions:      map[DialectName]string{},
+│  		},
+│  		// The memo's own''', '''			SupportsContains: true,
+│  			Markdown:         true,
+│  			Expressions:      map[DialectName]string{},
+│  		},
+│  		// The memo's own''')
+│
+│  p = 'filter/render.go'
+│  sub(p, '''	pattern := likePattern(cond.Mode, value)
+│  	return renderResult{sql: r.foldedLike(column, pattern)}, nil
+│  }
+│  ''', '''	pattern := likePattern(cond.Mode, value)
+│  	match := r.foldedLike(column, pattern)
+│  	if field.Markdown {
+│  		// The editor stores typed punctuation with backslash escapes, so match
+│  		// the text as shown as well as the source. The source match stays for
+│  		// backslashes that are shown, as in code.
+│  		shown := r.foldedLike(r.unescapeMarkdown(column), pattern)
+│  		match = fmt.Sprintf("(%s OR %s)", match, shown)
+│  	}
+│  	return renderResult{sql: match}, nil
+│  }
+│
+│  // markdownEscapable holds the characters a CommonMark backslash escape can
+│  // precede, other than the backslash itself: the rest of ASCII punctuation.
+│  const markdownEscapable = "!\\"#$%&'()*+,-./:;<=>?@[]^_`{|}~"
+│
+│  // unescapeMarkdown renders colExpr with its CommonMark backslash escapes removed.
+│  func (r *renderer) unescapeMarkdown(colExpr string) string {
+│  	if r.dialect == DialectSQLite {
+│  		// Registered by the SQLite driver.
+│  		return fmt.Sprintf("memos_markdown_unescape(%s)", colExpr)
+│  	}
+│  	// MySQL and PostgreSQL regular expressions differ, so use plain REPLACE
+│  	// calls. The strings are bound so that no SQL literal holds a backslash.
+│  	// Escaped backslashes are set aside first, as U+0001, so that the one left
+│  	// behind does not escape the character after it.
+│  	const setAside = "\\x01"
+│  	replace := func(expr, from, to string) string {
+│  		// addArg must be called in the order the placeholders appear.
+│  		fromArg := r.addArg(from)
+│  		return fmt.Sprintf("REPLACE(%s, %s, %s)", expr, fromArg, r.addArg(to))
+│  	}
+│  	expr := replace(colExpr, `\\\\`, setAside)
+│  	for _, char := range markdownEscapable {
+│  		expr = replace(expr, `\\`+string(char), string(char))
+│  	}
+│  	return replace(expr, setAside, `\\`)
+│  }
+│  ''')
+│
+│  p = 'store/db/sqlite/functions.go'
+│  sub(p, '''var (
+│  	registerRegexpOnce sync.Once''', '''var (
+│  	registerMarkdownUnescapeOnce sync.Once
+│  	registerMarkdownUnescapeErr  error
+│  )
+│
+│  // ensureMarkdownUnescapeRegistered registers the memos_markdown_unescape custom
+│  // function, which content filters use to match text as a memo shows it.
+│  //
+│  // The function is registered once globally and is safe to call multiple times.
+│  func ensureMarkdownUnescapeRegistered() error {
+│  	registerMarkdownUnescapeOnce.Do(func() {
+│  		registerMarkdownUnescapeErr = msqlite.RegisterScalarFunction("memos_markdown_unescape", 1, func(_ *msqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
+│  			if len(args) == 0 || args[0] == nil {
+│  				return nil, nil
+│  			}
+│  			switch v := args[0].(type) {
+│  			case string:
+│  				return unescapeMarkdown(v), nil
+│  			case []byte:
+│  				return unescapeMarkdown(string(v)), nil
+│  			default:
+│  				return v, nil
+│  			}
+│  		})
+│  	})
+│  	return registerMarkdownUnescapeErr
+│  }
+│
+│  // unescapeMarkdown removes CommonMark backslash escapes: a backslash before an
+│  // ASCII punctuation character is dropped. Any other backslash is kept.
+│  func unescapeMarkdown(s string) string {
+│  	if !strings.Contains(s, `\\`) {
+│  		return s
+│  	}
+│  	var b strings.Builder
+│  	b.Grow(len(s))
+│  	for i := 0; i < len(s); i++ {
+│  		if s[i] == '\\\\' && i+1 < len(s) && isASCIIPunct(s[i+1]) {
+│  			i++
+│  		}
+│  		b.WriteByte(s[i])
+│  	}
+│  	return b.String()
+│  }
+│
+│  func isASCIIPunct(c byte) bool {
+│  	return c >= '!' && c <= '/' || c >= ':' && c <= '@' || c >= '[' && c <= '`' || c >= '{' && c <= '~'
+│  }
+│
+│  var (
+│  	registerRegexpOnce sync.Once''')
+│  sub(p, '''	"regexp"
+│  	"sync"
+│  ''', '''	"regexp"
+│  	"strings"
+│  	"sync"
+│  ''')
+│
+│  p = 'store/db/sqlite/sqlite.go'
+│  sub(p, '''	if err := ensureRegexpRegistered(); err != nil {''', '''	if err := ensureMarkdownUnescapeRegistered(); err != nil {
+│  		return nil, errors.Wrap(err, "failed to register sqlite markdown unescape function")
+│  	}
+│
+│  	if err := ensureRegexpRegistered(); err != nil {''')
+│
+│  p = 'filter/README.md'
+│  sub(p, '''  schema sets `SupportsContains` (memo `content`; attachment `filename`,
+│    `mime_type`).
+│  ''', '''  schema sets `SupportsContains` (memo `content`; attachment `filename`,
+│    `mime_type`).
+│  - **Markdown Escapes** — on a field whose schema sets `Markdown` (memo
+│    `content`), the three functions above match the source *or* the source with
+│    its CommonMark backslash escapes removed, so `[urgent]` finds content stored
+│    as `\\[urgent\\]`. A negated match therefore excludes on either form. Entities,
+│    formatting markers, `matches()` and `size()` use the source only. SQLite uses
+│    `memos_markdown_unescape` from `store/db/sqlite/functions.go`; MySQL and
+│    PostgreSQL use nested `REPLACE` calls.
+│  ''')
+│  EOF
+│  gofmt -l filter store; gofmt -d filter store
+│  DRIVER=sqlite go test ./store/test/ -run 'TestMemoFilterContentMatchesEscapedText$' -count=1 > $L/green.log 2>&1; echo exit $?; rg -v INFO $L/green.log)
+│
+◇  Bash(cd /home/agent/workspace; gofmt -w filter/schema.go; gofmt -l filter store
+│  cat >> filter/engine_test.go <<'EOF'
+│
+│  func TestRenderContentMatchReadsMarkdownAsShownPerDialect(t *testing.T) {
+│  	t.Parallel()
+│
+│  	engine, err := NewEngine(NewSchema())
+│  	require.NoError(t, err)
+│
+│  	cases := []struct {
+│  		dialect   DialectName
+│  		fragments []string
+│  	}{
+│  		{DialectSQLite, []string{
+│  			"memos_unicode_lower(`memo`.`content`) LIKE",
+│  			" OR memos_unicode_lower(memos_markdown_unescape(`memo`.`content`)) LIKE",
+│  		}},
+│  		{DialectMySQL, []string{"(`memo`.`content` LIKE ? OR REPLACE(REPLACE(", "REPLACE(`memo`.`content`, ?, ?)"}},
+│  		{DialectPostgres, []string{"(memo.content ILIKE $1 OR REPLACE(REPLACE(", "REPLACE(memo.content, $2, $3)"}},
+│  	}
+│  	for _, tc := range cases {
+│  		stmt, err := engine.CompileToStatement(context.Background(), `content.contains("[a]")`, RenderOptions{Dialect: tc.dialect})
+│  		require.NoError(t, err, tc.dialect)
+│  		for _, frag := range tc.fragments {
+│  			require.Contains(t, stmt.SQL, frag, "dialect %s", tc.dialect)
+│  		}
+│  		if tc.dialect == DialectSQLite {
+│  			require.Equal(t, []any{"%[a]%", "%[a]%"}, stmt.Args)
+│  			continue
+│  		}
+│
+│  		// The source pattern, the escaped backslash set aside, one pair for each
+│  		// other punctuation character, the backslash restored, then the pattern.
+│  		require.Len(t, stmt.Args, 1+2*33+1, "dialect %s", tc.dialect)
+│  		require.Equal(t, []any{"%[a]%", `\\`, "\x01"}, stmt.Args[:3], "dialect %s", tc.dialect)
+│  		require.Equal(t, []any{"\x01", `\`, "%[a]%"}, stmt.Args[len(stmt.Args)-3:], "dialect %s", tc.dialect)
+│  		var escaped []any
+│  		for i := 3; i < len(stmt.Args)-3; i += 2 {
+│  			require.Equal(t, `\`+stmt.Args[i+1].(string), stmt.Args[i], "dialect %s", tc.dialect)
+│  			escaped = append(escaped, stmt.Args[i+1])
+│  		}
+│  		require.Len(t, escaped, 31, "dialect %s", tc.dialect)
+│  		if tc.dialect == DialectPostgres {
+│  			require.Contains(t, stmt.SQL, fmt.Sprintf("ILIKE $%d)", len(stmt.Args)))
+│  		}
+│  	}
+│  }
+│
+│  func TestRenderTextMatchKeepsOtherFieldsRaw(t *testing.T) {
+│  	t.Parallel()
+│
+│  	engine, err := NewAttachmentEngine()
+│  	require.NoError(t, err)
+│
+│  	for _, dialect := range []DialectName{DialectSQLite, DialectMySQL, DialectPostgres} {
+│  		for _, filter := range []string{`filename.contains("[a]")`, `mime_type.startsWith("[a]")`} {
+│  			stmt, err := engine.CompileToStatement(context.Background(), filter, RenderOptions{Dialect: dialect})
+│  			require.NoError(t, err, dialect)
+│  			require.NotContains(t, stmt.SQL, "REPLACE", "dialect %s", dialect)
+│  			require.NotContains(t, stmt.SQL, "memos_markdown_unescape", "dialect %s", dialect)
+│  			require.Len(t, stmt.Args, 1, "dialect %s", dialect)
+│  		}
+│  	}
+│  }
+│  EOF
+│  rg -n "func NewAttachment|NewAttachmentSchema\(" filter; rg -n '^import|^\t"' filter/engine_test.go | head -12
+│  cat store/db/sqlite/functions_test.go | sed -n 1,30p)
+│
+◇  Bash(cd /home/agent/workspace; sed -i 's/NewAttachmentEngine()$/NewEngine(NewAttachmentSchema())/' filter/engine_test.go
+│  cat >> filter/engine_test.go <<'EOF'
+│
+│  // The REPLACE chain for MySQL and PostgreSQL uses only functions SQLite also
+│  // has, so SQLite can check what it computes.
+│  func TestMarkdownUnescapeReplaceChain(t *testing.T) {
+│  	t.Parallel()
+│
+│  	db, err := sql.Open("sqlite", ":memory:")
+│  	require.NoError(t, err)
+│  	defer db.Close()
+│
+│  	r := newRenderer(NewSchema(), RenderOptions{Dialect: DialectMySQL})
+│  	expr := r.unescapeMarkdown("?1")
+│  	// Number the placeholders after the input, which takes the first one.
+│  	for i := range r.args {
+│  		expr = strings.Replace(expr, "?, ", fmt.Sprintf("?%d, ", i+2), 1)
+│  		expr = strings.Replace(expr, "?)", fmt.Sprintf("?%d)", i+2), 1)
+│  	}
+│
+│  	for source, shown := range map[string]string{
+│  		`\[urgent\]`:     `[urgent]`,
+│  		`x \<div> \~5`:   `x <div> ~5`,
+│  		`a \\[b`:         `a \[b`,
+│  		`a \\\[b`:        `a \[b`,
+│  		`\\\\[`:          `\\[`,
+│  		`C:\new\1 \ end\`: `C:\new\1 \ end\`,
+│  		"\\!\\\"\\#\\$\\%\\&\\'\\(\\)\\*\\+\\,\\-\\.\\/\\:\\;\\<\\=\\>\\?\\@\\[\\]\\^\\_\\`\\{\\|\\}\\~": "!\"#$%&'()*+,-./:;<=>?@[]^_`{|}~",
+│  	} {
+│  		var got string
+│  		require.NoError(t, db.QueryRow("SELECT "+expr, append([]any{source}, r.args...)...).Scan(&got))
+│  		require.Equal(t, shown, got, source)
+│  	}
+│  }
+│  EOF
+│  cat >> store/db/sqlite/functions_test.go <<'EOF'
+│
+│  func TestUnescapeMarkdown(t *testing.T) {
+│  	for source, shown := range map[string]string{
+│  		``:                ``,
+│  		`plain`:           `plain`,
+│  		`\[urgent\]`:      `[urgent]`,
+│  		`x \<div> \~5`:    `x <div> ~5`,
+│  		`a \\[b`:          `a \[b`,
+│  		`a \\\[b`:         `a \[b`,
+│  		`\\\\[`:           `\\[`,
+│  		`C:\new\1 \ end\`: `C:\new\1 \ end\`,
+│  		`é\*é \é`:         `é*é \é`,
+│  		"\\!\\\"\\#\\$\\%\\&\\'\\(\\)\\*\\+\\,\\-\\.\\/\\:\\;\\<\\=\\>\\?\\@\\[\\]\\^\\_\\`\\{\\|\\}\\~": "!\"#$%&'()*+,-./:;<=>?@[]^_`{|}~",
+│  	} {
+│  		require.Equal(t, shown, unescapeMarkdown(source), source)
+│  	}
+│  }
+│  EOF
+│  rg -n "func newRenderer" -A8 filter/render.go; gofmt -w filter store; go test ./filter/ ./store/db/sqlite/ -count=1 2>&1 | tail -30)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 560,605p filter/engine_test.go)
+│
+◇  Bash(cd /home/agent/workspace; L=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6814/repo/.factory-output/f9944df8-6a1b-45cf-bc30-9b92f1417e55/handoff/03-diagnose
+│  python3 - <<'EOF'
+│  p='filter/engine_test.go'
+│  s=open(p).read()
+│  for v in ['TODO%','%.md']:
+│      a='require.Equal(t, []any{"%s"}, stmt.Args, "dialect %%s", tc.dialect)' % v
+│      b='requireSourceAndShownPattern(t, "%s", stmt.Args, tc.dialect)' % v
+│      print(v, s.count(a)); s=s.replace(a,b)
+│  a='''func TestRenderStartsWithPerDialect('''
+│  s=s.replace(a,'''// requireSourceAndShownPattern checks that a content match binds the pattern
+│  // first for the source operand and last for the unescaped one.
+│  func requireSourceAndShownPattern(t *testing.T, pattern string, args []any, dialect DialectName) {
+│  	t.Helper()
+│  	require.Equal(t, pattern, args[0], "dialect %s", dialect)
+│  	require.Equal(t, pattern, args[len(args)-1], "dialect %s", dialect)
+│  }
+│
+│  '''+a)
+│  open(p,'w').write(s)
+│  EOF
+│  go test ./filter/... ./store/db/sqlite/ -count=1 2>&1 | tail -40)
+│
+◇  Bash(cd /home/agent/workspace
+│  python3 - <<'EOF'
+│  p='filter/engine_test.go'
+│  s=open(p).read()
+│  a=s[s.index('	// Number the placeholders after the input'):s.index('	for source, shown := range map[string]string{', s.index('	// Number the placeholders after the input'))]
+│  s=s.replace(a,'')
+│  s=s.replace('''	r := newRenderer(NewSchema(), RenderOptions{Dialect: DialectMySQL})''','''	r := newRenderer(NewSchema(), RenderOptions{Dialect: DialectMySQL})
+│  	// SQLite numbers each bare placeholder after ?1, which takes the input.''')
+│  open(p,'w').write(s)
+│  EOF
+│  rg -n -B12 -A4 'TestRenderTextMatchEscaping|func TestCompileContainsEscapesLikeWildcards' filter/engine_test.go; sed -n 165,190p filter/engine_test.go; rg -n -A35 'func TestRenderTextMatchEscaping' filter/engine_test.go)
+│
+◇  Bash(cd /home/agent/workspace; L=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6814/repo/.factory-output/f9944df8-6a1b-45cf-bc30-9b92f1417e55/handoff/03-diagnose
+│  python3 - <<'EOF'
+│  p='filter/engine_test.go'
+│  s=open(p).read()
+│  for v in [r'`%50\%\_off%`', r'`%a\%b\_c%`']:
+│      a='require.Equal(t, []any{%s}, stmt.Args)'%v
+│      assert s.count(a)==1
+│      s=s.replace(a,'requireSourceAndShownPattern(t, %s, stmt.Args, DialectSQLite)'%v)
+│  open(p,'w').write(s)
+│  EOF
+│  gofmt -l filter store; go test ./filter/... ./store/db/sqlite/ -count=1 2>&1 | tail -30
+│  go vet ./... ; echo vet $?; go fix -diff ./filter/... ./store/... ; echo fix $?
+│  DRIVER=sqlite go test ./store/test/ -count=1 > $L/store-sqlite.log 2>&1; echo store $?; tail -3 $L/store-sqlite.log
+│  go test ./... > $L/full.log 2>&1; echo full $?; rg '^(ok|FAIL|--- FAIL)' $L/full.log)
+│
+│  The full suite, `go vet` and `go fix -diff` all pass. I'll commit, then check the reporter's exact UI steps in a real browser, on both the base and the fix.
+│
+◇  Bash(cd /home/agent/workspace; git add -A; git status --short; git commit -q -m "fix(filter): match content as shown, not only its Markdown source
+│
+│  The editor stores typed punctuation with backslash escapes, so searching
+│  for [urgent] missed a memo stored as \[urgent\]. contains, startsWith and
+│  endsWith on memo content now also match the content with CommonMark
+│  backslash escapes removed. The source match stays, so a negated filter
+│  excludes on either form.
+│
+│  Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>"; git log --oneline -1
+│  git worktree add -q /tmp/base 9ca67de7f4cc6b1c00ce3b651595cd96ba3aaf97 && echo ok)
+│
+◇  Bash(cd /home/agent/workspace; H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6814/repo/.factory-output/f9944df8-6a1b-45cf-bc30-9b92f1417e55/handoff/03-diagnose
+│  nohup go run -buildvcs=true ./cmd/memos --port 8081 --data /tmp/memos-data > /tmp/be.log 2>&1 &
+│  (cd /tmp/base && nohup go run -buildvcs=true ./cmd/memos --port 8082 --data /tmp/memos-data-base > /tmp/be-base.log 2>&1 &)
+│  (cd web && nohup pnpm exec vite --port 3001 --host 127.0.0.1 > /tmp/fe.log 2>&1 &)
+│  (cd web && DEV_PROXY_SERVER=http://localhost:8082 nohup pnpm exec vite --port 3002 --host 127.0.0.1 > /tmp/fe-base.log 2>&1 &)
+│  for u in 8081 8082 3001 3002; do for i in $(seq 1 90); do curl -s -o /dev/null http://127.0.0.1:$u && break; sleep 2; done; echo $u $i; done
+│  mkdir -p /tmp/drive; cat > /tmp/drive/d.js <<'EOF'
+│  const { chromium } = require("playwright");
+│  (async () => {
+│    const [url, out] = process.argv.slice(2);
+│    const b = await chromium.launch();
+│    const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
+│    await p.goto(url);
+│    await p.waitForTimeout(4000);
+│    await p.screenshot({ path: "/tmp/drive/first.png" });
+│    const inputs = p.locator("input:visible");
+│    console.log("url", p.url(), "inputs", await inputs.count(), await p.locator("button:visible").allInnerTexts());
+│    await inputs.nth(0).fill("admin");
+│    const pw = p.locator('input[type="password"]');
+│    for (let i = 0; i < (await pw.count()); i++) await pw.nth(i).fill("Passw0rd!demo");
+│    await pw.last().press("Enter");
+│    await p.waitForTimeout(4000);
+│    const editor = p.locator('[contenteditable="true"]').first();
+│    await editor.click();
+│    await p.keyboard.type("Call the dentist [urgent] before Friday", { delay: 10 });
+│    await p.getByRole("button", { name: "Save" }).click();
+│    await p.waitForTimeout(2500);
+│    console.log("home buttons", JSON.stringify(await p.locator("button:visible, a:visible").evaluateAll((e) => e.map((x) => x.getAttribute("aria-label") || x.innerText))));
+│    await p.screenshot({ path: "/tmp/drive/home.png" });
+│    const api = await p.evaluate(async () => (await fetch("/api/v1/memos")).status);
+│    console.log("api", api);
+│    await p.getByText("Search", { exact: true }).first().click().catch(async () => p.keyboard.press("Control+k"));
+│    await p.waitForTimeout(800);
+│    await p.keyboard.type("[urgent]", { delay: 20 });
+│    await p.keyboard.press("Enter");
+│    await p.waitForTimeout(3000);
+│    console.log("url", p.url());
+│    console.log((await p.locator("body").innerText()).slice(0, 900));
+│    console.log("marks", await p.locator("mark").allInnerTexts());
+│    console.log("highlights", await p.evaluate(() => CSS.highlights ? [...CSS.highlights].map(([k, v]) => [k, [...v].map(String)]) : null));
+│    await p.screenshot({ path: out });
+│    await b.close();
+│  })();
+│  EOF
+│  cd web && export NODE_PATH=$PWD/node_modules; node /tmp/drive/d.js http://127.0.0.1:3001 $H/after-search.png)
+│
+◇  Bash(cd /home/agent/workspace; H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6814/repo/.factory-output/f9944df8-6a1b-45cf-bc30-9b92f1417e55/handoff/03-diagnose
+│  export NODE_PATH=$(npm root -g); node /tmp/drive/d.js http://127.0.0.1:3001 $H/after-search.png)
+│
+◇  Bash(fd -HI -t d '^playwright(-core)?$' / 2>/dev/null | head; which playwright)
+│
+◇  Bash(H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6814/repo/.factory-output/f9944df8-6a1b-45cf-bc30-9b92f1417e55/handoff/03-diagnose
+│  export NODE_PATH=/opt/playwright/node_modules; node /tmp/drive/d.js http://127.0.0.1:3001 $H/after-search.png)
+│
+│  A first-run dialog is covering the editor. The script will close it, and I'll rerun on a fresh data directory.
+│
+◇  Bash(H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6814/repo/.factory-output/f9944df8-6a1b-45cf-bc30-9b92f1417e55/handoff/03-diagnose
+│  pkill -f 'data /tmp/memos-data' ; pkill -f 'exe/memos'; sleep 2; rm -rf /tmp/memos-data /tmp/memos-data-base
+│  cd /home/agent/workspace; nohup go run -buildvcs=true ./cmd/memos --port 8081 --data /tmp/memos-data > /tmp/be.log 2>&1 &
+│  (cd /tmp/base && nohup go run -buildvcs=true ./cmd/memos --port 8082 --data /tmp/memos-data-base > /tmp/be-base.log 2>&1 &)
+│  for u in 8081 8082; do for i in $(seq 1 90); do curl -s -o /dev/null http://127.0.0.1:$u && break; sleep 2; done; done
+│  sed -i 's/  const editor = /  for (let i = 0; i < 3 \&\& (await p.getByRole("dialog").count()); i++) { console.log("dialog", (await p.getByRole("dialog").innerText()).slice(0, 80)); await p.keyboard.press("Escape"); await p.waitForTimeout(800); }\n  const editor = /' /tmp/drive/d.js
+│  export NODE_PATH=/opt/playwright/node_modules
+│  echo AFTER; node /tmp/drive/d.js http://127.0.0.1:3001 $H/after-search.png 2>&1 | tee $H/browser-after.log
+│  echo BEFORE; node /tmp/drive/d.js http://127.0.0.1:3002 $H/before-search.png 2>&1 | tee $H/browser-before.log)
+│
+◇  Bash(H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6814/repo/.factory-output/f9944df8-6a1b-45cf-bc30-9b92f1417e55/handoff/03-diagnose
+│  pkill -f 'exe/memos'; sleep 2; rm -rf /tmp/memos-data /tmp/memos-data-base
+│  cd /home/agent/workspace; nohup go run -buildvcs=true ./cmd/memos --port 8081 --data /tmp/memos-data > /tmp/be.log 2>&1 &
+│  (cd /tmp/base && nohup go run -buildvcs=true ./cmd/memos --port 8082 --data /tmp/memos-data-base > /tmp/be-base.log 2>&1 &)
+│  for u in 8081 8082; do for i in $(seq 1 90); do curl -s -o /dev/null http://127.0.0.1:$u && break; sleep 2; done; done
+│  python3 - <<'EOF'
+│  p='/tmp/drive/d.js'
+│  s=open(p).read()
+│  s=s.replace('  for (let i = 0; i < 3','  await p.getByRole("dialog").first().waitFor({ timeout: 15000 }).catch(() => {});\n  for (let i = 0; i < 3')
+│  s=s.replace('  console.log("home buttons"','  await editor.click();\n  await p.keyboard.type("Water the plants", { delay: 10 });\n  await p.getByRole("button", { name: "Save" }).click();\n  await p.waitForTimeout(2500);\n  console.log("home buttons"')
+│  s=s.replace('await p.getByText("Search", { exact: true }).first().click().catch(async () => p.keyboard.press("Control+k"));','await p.getByRole("button", { name: "Search", exact: true }).or(p.getByRole("link", { name: "Search", exact: true })).first().click();')
+│  open(p,'w').write(s)
+│  EOF
+│  export NODE_PATH=/opt/playwright/node_modules
+│  echo AFTER; node /tmp/drive/d.js http://127.0.0.1:3001 $H/after-search.png 2>&1 | rg -v 'home buttons' | tee $H/browser-after.log
+│  echo BEFORE; node /tmp/drive/d.js http://127.0.0.1:3002 $H/before-search.png 2>&1 | rg -v 'home buttons'| tee $H/browser-before.log)
+│
+◇  Bash(ps -eo pid,args | rg 'memos' | rg -v 'rg |vite|pnpm')
+│
+◇  Bash(H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6814/repo/.factory-output/f9944df8-6a1b-45cf-bc30-9b92f1417e55/handoff/03-diagnose
+│  kill 30831 30832; sleep 3; ps -eo pid,args | rg -- '--data /tmp' | rg -v rg
+│  rm -rf /tmp/memos-data /tmp/memos-data-base
+│  cd /home/agent/workspace; nohup go run -buildvcs=true ./cmd/memos --port 8081 --data /tmp/memos-data > /tmp/be.log 2>&1 &
+│  (cd /tmp/base && nohup go run -buildvcs=true ./cmd/memos --port 8082 --data /tmp/memos-data-base > /tmp/be-base.log 2>&1 &)
+│  for u in 8081 8082; do for i in $(seq 1 90); do curl -s -o /dev/null http://127.0.0.1:$u && break; sleep 2; done; done
+│  rg -i 'version|error' /tmp/be.log /tmp/be-base.log | head
+│  export NODE_PATH=/opt/playwright/node_modules
+│  echo AFTER; node /tmp/drive/d.js http://127.0.0.1:3001 $H/after-search.png 2>&1 | rg -v 'home buttons' > $H/browser-after.log; cat $H/browser-after.log | rg -v '^[0-9SMTWF]{1,2}$'
+│  echo BEFORE; node /tmp/drive/d.js http://127.0.0.1:3002 $H/before-search.png 2>&1 | rg -v 'home buttons' > $H/browser-before.log; cat $H/browser-before.log | rg -v '^[0-9SMTWF]{1,2}$'
+│  curl -s -c /tmp/c -H 'Content-Type: application/json' -d '{"passwordCredentials":{"username":"admin","password":"Passw0rd!demo"}}' http://127.0.0.1:8081/api/v1/auth/signin | jq -r .accessToken > /tmp/tok
+│  curl -s -G -H "Authorization: Bearer $(cat /tmp/tok)" http://127.0.0.1:8081/api/v1/memos --data-urlencode 'filter=content.contains("[urgent]")' | jq -c '[.memos[].content]')
+│
+◇  Bash(head -c 20 /tmp/tok; echo; curl -s -i -G -H "Authorization: Bearer $(cat /tmp/tok)" http://127.0.0.1:8081/api/v1/memos --data-urlencode 'filter=content.contains("[urgent]")' | head -20 | sed 's/Bearer .*/<REDACTED>/')
+│
+◇  Bash(cd /home/agent/workspace; H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6814/repo/.factory-output/f9944df8-6a1b-45cf-bc30-9b92f1417e55/handoff/03-diagnose
+│  python3 -I - <<'EOF' | tee $H/stored-content.log
+│  import sqlite3,glob
+│  for d in ['/tmp/memos-data','/tmp/memos-data-base']:
+│      for f in glob.glob(d+'/*.db'):
+│          print(d, [r[0] for r in sqlite3.connect(f).execute("select content from memo where content like '%dentist%' or content like '%plants%'")])
+│  EOF
+│  go test -race -count=1 ./filter/... ./markdown/... ./store/db/sqlite/ 2>&1 | tee $H/race.log
+│  ps -eo pid,args | rg -- '(--data /tmp/memos|vite.*--port 300)' | rg -v ' rg ' | awk '{print $1}' | xargs -r kill 2>/dev/null
+│  git worktree remove --force /tmp/base; git worktree list; git status --short; git log --oneline -2; git diff HEAD~1 --stat; cp /tmp/drive/d.js $H/browser-drive.js; ls $H)
+│
+◇  Bash(cd /home/agent/workspace; rg -n "func \(r \*renderer\) (renderTextMatch|unescapeMarkdown)|markdownEscapable =" filter/render.go; rg -n "Markdown:  " filter/schema.go; rg -n "func (ensureMarkdownUnescapeRegistered|unescapeMarkdown)" store/db/sqlite/functions.go; rg -n "ensureMarkdownUnescapeRegistered" store/db/sqlite/sqlite.go
+│  cat > /Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6814/repo/.factory-output/f9944df8-6a1b-45cf-bc30-9b92f1417e55/handoff/03-diagnose/handoff.md <<'EOF'
+│  # diagnose handoff
+│  Status: passed: fix committed as 32dbffcb2; reproduction red on base, green after; MySQL/PostgreSQL not run.
+│
+│  ## Summary
+│  Fixed and committed (32dbffcb2). Cause: the editor stores `[urgent]` as `\[urgent\]`, and `content.contains` ran LIKE on that raw Markdown. Now `contains`/`startsWith`/`endsWith` on memo `content` match the source OR the source with CommonMark backslash escapes removed (SQLite: Go function; MySQL/PostgreSQL: nested REPLACE). No proto, schema, web or dependency change. Red on base (`[urgent]` returned nothing), green after. `go test ./...`, `go vet ./...`, `go fix -diff` (filter, store) and race tests (filter, markdown, sqlite) pass. Browser check of the reporter's steps: base shows "No matching memos", fix finds the memo and highlights `[urgent]`. NOT run: MySQL, MariaDB, PostgreSQL (no server here; their SQL is asserted as text and the REPLACE logic executed on SQLite only), golangci-lint (not installed). For review: a negated match now also excludes escaped memos; five existing exact-argument assertions changed because the pattern is bound twice; on MySQL/PostgreSQL each content term now binds 68 arguments and runs 33 REPLACE calls per non-matching row.
+│
+│  ## Intent
+│  Searching for text a memo shows finds the memo, including memos already stored with editor escapes, without rewriting stored content.
+│
+│  ## Decisions
+│  Relied on grill: "for memo `content` only, `contains`/`startsWith`/`endsWith` match the raw Markdown OR the content with CommonMark backslash escapes removed"; "SQL asserted for all; behaviour run on SQLite only here". On triage: "It fails whenever the query spans a stored backslash".
+│
+│  | decision | source | how to reverse | cost |
+│  | --- | --- | --- | --- |
+│  | Implement grill rows 1-9 as written (query time, raw OR unescaped, three modes, content only, matches()/size() raw) | 02-grill decision log | Revert 32dbffcb2; nothing stored | low |
+│  | Schema flag `Field.Markdown` gates the behaviour | filter/schema.go; renderTextMatch is shared with attachment fields | Remove the flag | low |
+│  | MySQL and PostgreSQL share one REPLACE chain; `regexp_replace` for PostgreSQL rejected (second code path) | grill row 8 allows either | Branch in unescapeMarkdown | low |
+│  | Backslashes and punctuation are bound arguments; `CHAR()` literals rejected (MySQL `CHAR()` returns a binary string, which I expect would affect case folding; UNVERIFIED) | filter/render.go:603-606 convention; answers/q6.md | Swap the helper | low |
+│  | `\\` is set aside as U+0001. Content holding a literal U+0001 would read it as `\` in the unescaped operand only, on MySQL/PostgreSQL | grill row 8 | Choose another placeholder | low |
+│  | No "content holds a backslash" guard on the REPLACE operand (grill: optional). The Go function returns early without one | simplicity; cost unmeasured | Add `INSTR`/`strpos` condition | low |
+│
+│  ## Constraints
+│  - `addArg` must be called in placeholder text order (the `replace` closure in unescapeMarkdown).
+│  - `filter/` only names `memos_markdown_unescape`; the function lives in store/db/sqlite and is registered in NewDB.
+│  - The unescape set is ASCII punctuation; the Go function (`isASCIIPunct`) and `markdownEscapable` plus `\` must stay equal.
+│  - Stored content is never rewritten.
+│
+│  ## Files
+│  - filter/render.go `renderTextMatch` (~579), `markdownEscapable`, `unescapeMarkdown` (below it)
+│  - filter/schema.go `Field.Markdown`, set on memo `content`
+│  - store/db/sqlite/functions.go `ensureMarkdownUnescapeRegistered`, `unescapeMarkdown`, `isASCIIPunct`
+│  - store/db/sqlite/sqlite.go registration in NewDB
+│  - filter/README.md "Markdown Escapes" bullet
+│  - filter/engine_test.go, store/db/sqlite/functions_test.go, store/test/memo_filter_escape_test.go (new)
+│
+│  ## Evidence
+│  - Loop: `DRIVER=sqlite go test ./store/test/ -run 'TestMemoFilterContentMatchesEscapedText$' -count=1`
+│    - before fix: exit 1, `content.contains("[urgent]")` returned nothing: red.log
+│    - after: exit 0: green.log
+│  - `DRIVER=sqlite go test ./store/test/ -count=1`: exit 0 (store-sqlite.log)
+│  - `go test ./...`: exit 0 (full.log). Docker-backed drivers are skipped or not run.
+│  - `go test -race -count=1 ./filter/... ./markdown/... ./store/db/sqlite/`: pass (race.log). `./provider/...` not race-tested (untouched).
+│  - `go vet ./...` exit 0; `go fix -diff ./filter/... ./store/...` exit 0; `gofmt -l filter store` empty after formatting.
+│  - Browser (browser-drive.js; before = base worktree backend, after = candidate; same web code): before-search.png "No matching memos"; after-search.png memo found, `[urgent]` highlighted (browser-after.log `memo-search-match`).
+│  - stored-content.log: both instances stored `Call the dentist \[urgent\] before Friday\n`, so the editor escaping is confirmed in a real browser.
+│
+│  ## Open questions
+│  - UNVERIFIED: MySQL, MariaDB, PostgreSQL behaviour, including collation/case folding through REPLACE with bound arguments, and PostgreSQL parameter typing.
+│  - UNVERIFIED: query cost on large instances. Search sends one term per word, so arguments grow by 68 per word on MySQL/PostgreSQL.
+│  - golangci-lint not run.
+│  - Adjacent, not changed: formatting markers and `&#N;` entities still only match as source (grill row 3).
+│
+│  ## Failed attempts
+│  - Hypotheses ruled out: web client filtering or query splitting as the cause (the stored content and server query reproduce it alone); LIKE escaping of `[` `]` (queries matching the stored form work).
+│  - First red run without DRIVER=sqlite tried all drivers and ended in a panic from Docker-less ones; narrowed the loop.
+│  - My first chain test renumbered placeholders wrongly (same number per pair) and failed; test bug, fixed by relying on SQLite numbering after `?1`.
+│  - engine tests and the Go function unit test were written after the fix, not red-first; only the behaviour test was red first.
+│  - Browser script: first runs failed on module path, a first-run dialog, a wrong Search locator, and stale servers that `pkill` missed; only the final clean run is evidence (screenshots and logs were overwritten by it).
+│
+│  ## Next stage must
+│  1. Run `go test ./store/test/...` with Docker (all drivers) where available; it includes the new behaviour test.
+│  2. Review the MySQL/PostgreSQL SQL in filter/render.go.
+│  3. State in the PR the semantics change for API, saved views and MCP, including negation.
+│
+│  ## Stage output
+│  - **Loop command:** `DRIVER=sqlite go test ./store/test/ -run 'TestMemoFilterContentMatchesEscapedText$' -count=1`
+│  - **Red on base:** red.log. **Green after fix:** green.log.
+│  - **Root cause:** filter/render.go:579-595 at base 9ca67de (`renderTextMatch`) compared the query only with the raw `memo.content` column, while the editor (@usememos/editor) stores typed punctuation as CommonMark backslash escapes.
+│  - **Committed change:** 32dbffcb2 "fix(filter): match content as shown, not only its Markdown source" (8 files). Not pushed.
+│  EOF)
+│
+│  <result>{"status":"passed","summary":"Fixed and committed (32dbffcb2). Cause: the editor stores `[urgent]` as `\\[urgent\\]`, and `content.contains` ran LIKE on that raw Markdown. Now `contains`/`startsWith`/`endsWith` on memo `content` match the source OR the source with CommonMark backslash escapes removed (SQLite: Go function; MySQL/PostgreSQL: nested REPLACE). No proto, schema, web or dependency change. Red on base (`[urgent]` returned nothing), green after. `go test ./...`, `go vet ./...`, `go fix -diff` (filter, store) and race tests (filter, markdown, sqlite) pass. Browser check of the reporter's steps: base shows \"No matching memos\", fix finds the memo and highlights `[urgent]`. NOT run: MySQL, MariaDB, PostgreSQL (no server here; their SQL is asserted as text and the REPLACE logic executed on SQLite only), golangci-lint (not installed). For review: a negated match now also excludes escaped memos; five existing exact-argument assertions changed because the pattern is bound twice; on MySQL/PostgreSQL each content term now binds 68 arguments and runs 33 REPLACE calls per non-matching row.","findings":[]}</result>
+│
+●  [builder] Agent stopped
+│
+●  [builder] Capturing session
+│
+◇  Collecting commits
+│
+[2K[1A[2K[1A[2K[1A[2K[G│
+◆  Collecting commits
+│
+◆  [builder] Agent signaled completion after 1 iteration(s).
+│
+◆  Run complete: agent finished after 1 iteration(s).
+│
+│  Context window: 118k
+┌   verifier 
+│
+◇  Sandcastle Run ───────────────────────╮
+│                                        │
+│  Agent: verifier                       │
+│  Sandbox: docker                       │
+│  Max iterations: 1                     │
+│  Branch: factory-verify-1798472880910  │
+│                                        │
+├────────────────────────────────────────╯
+│
+●  [verifier] Iteration 1/1
+│
+◇  Setting up sandbox
+│
+[2K[1A[2K[1A[2K[G[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G│
+◆  Setting up sandbox
+│
+│  mkdir -p '/home/agent/.claude' '/home/agent/.claude/skills' && chown 501:20 '/home/agent/.claude' '/home/agent/.claude/skills'
+│  git config --global --add safe.directory '*' && go mod download && export COREPACK_ENABLE_DOWNLOAD_PROMPT=0 && corepack enable --install-directory /opt/mise-data/shims && cd web && pnpm install --frozen-lockfile
+│
+◆  [verifier] Agent started
+│
+◇  Bash(cd /home/agent/workspace; git status --short; git log --oneline -3; git diff 9ca67de7f HEAD --stat; git diff 9ca67de7f HEAD; H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6814/repo/.factory-output/f9944df8-6a1b-45cf-bc30-9b92f1417e55/handoff; ls $H $H/03-diagnose)
+│
+◇  Bash(cd /home/agent/workspace; H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6814/repo/.factory-output/f9944df8-6a1b-45cf-bc30-9b92f1417e55/handoff/04-verify; ls -la $H; date; go version; which psql postgres mysqld mariadbd docker
+│  rg -n "content\.(contains|startsWith|endsWith)|contentSearch|\.content\.(toLowerCase|includes)" web/src server store core --type-add 'w:*.{ts,tsx,go}' -tw -g '!*_test.go' -g '!web/src/types/proto/**' | head -40
+│  rg -n "includes\(|toLowerCase" web/src/lib/offline web/src/sw web/src/utils/search-match.ts | head -30)
+│
+◇  Bash(cd /home/agent/workspace; H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6814/repo/.factory-output/f9944df8-6a1b-45cf-bc30-9b92f1417e55/handoff/04-verify
+│  go vet ./... > $H/vet.log 2>&1; echo vet $?
+│  go test -count=1 ./... > $H/full.log 2>&1; echo test $?; grep -E "^(ok|FAIL|---)" $H/full.log | head -80
+│  go fix -diff ./filter/... ./store/... > $H/gofix.log 2>&1; echo fix $?; gofmt -l filter store; git diff --check 9ca67de7f HEAD; echo diffcheck $?)
+│
+◇  Bash(cd /home/agent/workspace; H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6814/repo/.factory-output/f9944df8-6a1b-45cf-bc30-9b92f1417e55/handoff/04-verify
+│  go test -race -count=1 ./filter/... ./markdown/... ./provider/... ./store/db/sqlite/ ./server/... ./core/... ./internal/... > $H/race.log 2>&1; echo race $?; grep -E "FAIL|DATA RACE" $H/race.log | head; grep -c '^ok' $H/race.log
+│  (cd web && pnpm exec tsc --noEmit --skipLibCheck > $H/tsc.log 2>&1; echo tsc $?; timeout 500 pnpm exec vitest run > $H/vitest.log 2>&1; echo vitest $?; tail -8 $H/vitest.log)
+│  sed -n 335,370p web/src/components/PagedMemoList/PagedMemoList.tsx; rg -n "maxFilter|len\(filter\)|len\(request.Filter\)|MaxFilter" server filter store | head
+│  go build -buildvcs=true -o /tmp/memos-cand ./cmd/memos && git worktree list)
+│
+◇  Bash(cd /home/agent/workspace; H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6814/repo/.factory-output/f9944df8-6a1b-45cf-bc30-9b92f1417e55/handoff
+│  cat $H/03-diagnose/browser-drive.js
+│  mkdir -p /tmp/base && git archive 9ca67de7f | tar -x -C /tmp/base && (cd /tmp/base && go build -ldflags "-X github.com/usememos/memos/internal/version.Version=26.12.1" -o /tmp/memos-base ./cmd/memos) && echo built
+│  for p in "cand 8081 3001" "base 8082 3002"; do set -- $p
+│   nohup /tmp/memos-$1 --port $2 --data $(mktemp -d /tmp/data-$1.XXXX) > /tmp/be-$1.log 2>&1 &
+│   (cd web && DEV_PROXY_SERVER=http://127.0.0.1:$2 nohup pnpm exec vite --port $3 --host 127.0.0.1 --strictPort > /tmp/fe-$1.log 2>&1 &)
+│  done; sleep 8; tail -3 /tmp/be-*.log /tmp/fe-*.log)
+│
+◇  Bash(for f in /tmp/be-*.log /tmp/fe-*.log; do echo "== $f"; tail -n 4 $f; done; curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:3001/api/v1/instance/profile; curl -s -w "\n%{http_code}\n" http://127.0.0.1:3002/api/v1/instance/profile)
+│
+│  I've run the Go and web suites (all passing), and I'm now typing memos into the real editor in a browser, comparing the base and candidate builds.
+│
+◇  Bash(mkdir -p /tmp/drive && cd /tmp/drive
+│  cat > drive.js <<'EOF'
+│  const { chromium } = require("/home/agent/workspace/web/node_modules/playwright");
+│  const fs = require("fs");
+│  const [url, tag, out] = process.argv.slice(2);
+│  // [typed, query the user would search for]
+│  const cases = [
+│    ["Call the dentist [urgent] before Friday", "[urgent]"],
+│    ["ticket [ABC-12]", "[ABC-12]"],
+│    ["wrap x <div> here", "x <div>"],
+│    ["takes about ~5 minutes", "about ~5"],
+│    ["glob *.txt files", "glob *.txt"],
+│    ["name snake_case_ and _lead", "and _lead"],
+│    ["typed &amp; literally", "typed &amp; literally"],
+│    ["press the ` key", "the ` key"],
+│    ["path C:\\new\\[dir] end", "C:\\new\\[dir]"],
+│    ["shrug ¯\\_(ツ)_/¯ ok", "¯\\_(ツ)_/¯"],
+│    ["1. not a list [x]", "not a list [x]"],
+│    ["# heading [draft]", "heading [draft]"],
+│    ["**bold** word", "bold word"],
+│    ["inline `a[0]\\[1\\]` code", "a[0]\\[1\\]"],
+│    ["see https://example.com/a_b~c[1] now", "a_b~c[1]"],
+│  ];
+│  (async () => {
+│    const b = await chromium.launch();
+│    const p = await b.newPage({ viewport: { width: 1280, height: 900 } });
+│    await p.goto(url); await p.waitForTimeout(5000);
+│    const inputs = p.locator("input:visible");
+│    await inputs.nth(0).fill("admin");
+│    const pw = p.locator('input[type="password"]');
+│    for (let i = 0; i < (await pw.count()); i++) await pw.nth(i).fill("Passw0rd!demo");
+│    await pw.last().press("Enter"); await p.waitForTimeout(5000);
+│    for (let i = 0; i < 3 && (await p.getByRole("dialog").count()); i++) { await p.keyboard.press("Escape"); await p.waitForTimeout(800); }
+│    const editor = p.locator('[contenteditable="true"]').first();
+│    for (const [typed] of cases) {
+│      await editor.click();
+│      await p.keyboard.type(typed, { delay: 5 });
+│      await p.getByRole("button", { name: "Save" }).click();
+│      await p.waitForTimeout(1500);
+│    }
+│    await p.screenshot({ path: `${out}/${tag}-home.png`, fullPage: true });
+│    const search = async (q) => {
+│      await p.goto(url); await p.waitForTimeout(1500);
+│      await p.getByRole("button", { name: "Search", exact: true }).or(p.getByRole("link", { name: "Search", exact: true })).first().click();
+│      await p.waitForTimeout(500);
+│      await p.keyboard.type(q, { delay: 10 }); await p.keyboard.press("Enter");
+│      await p.waitForTimeout(2000);
+│      const text = await p.locator("main").first().innerText().catch(() => p.locator("body").innerText());
+│      const hl = await p.evaluate(() => (CSS.highlights ? [...CSS.highlights].flatMap(([, v]) => [...v].map(String)) : []));
+│      return { none: text.includes("No matching memos"), text, hl };
+│    };
+│    const results = [];
+│    for (const [i, [typed, q]] of cases.entries()) {
+│      const r = await search(q);
+│      results.push({ typed, q, found: !r.none, highlights: r.hl });
+│      if (i === 0) await p.screenshot({ path: `${out}/${tag === "cand" ? "after" : "before"}-search.png` });
+│    }
+│    fs.writeFileSync(`${out}/${tag}-results.json`, JSON.stringify(results, null, 1));
+│    for (const r of results) console.log(tag, JSON.stringify(r.typed), "query", JSON.stringify(r.q), r.found ? "FOUND" : "none", JSON.stringify(r.highlights));
+│    await b.close();
+│  })();
+│  EOF
+│  H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6814/repo/.factory-output/f9944df8-6a1b-45cf-bc30-9b92f1417e55/handoff/04-verify
+│  node drive.js http://127.0.0.1:3001 cand $H 2>&1 | tee $H/browser-cand.log; node drive.js http://127.0.0.1:3002 base $H 2>&1 | tee $H/browser-base.log)
+│
+◇  Bash(cd /tmp/drive; sed -i 's#require("/home/agent/workspace/web/node_modules/playwright")#require("playwright")#' drive.js
+│  H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6814/repo/.factory-output/f9944df8-6a1b-45cf-bc30-9b92f1417e55/handoff/04-verify
+│  node drive.js http://127.0.0.1:3001 cand $H 2>&1 | tee $H/browser-cand.log; node drive.js http://127.0.0.1:3002 base $H 2>&1 | tee $H/browser-base.log)
+│
+◇  Bash(echo "NODE_PATH=$NODE_PATH"; npm root -g; ls $(npm root -g) ; ls /home/agent/workspace/web/node_modules/.pnpm | grep -i playwright)
+│
+◇  Bash(cd /tmp/drive; P=$(echo /home/agent/workspace/web/node_modules/.pnpm/playwright@1.65.1/node_modules/playwright); sed -i "s#require(\"playwright\")#require(\"$P\")#" drive.js
+│  H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6814/repo/.factory-output/f9944df8-6a1b-45cf-bc30-9b92f1417e55/handoff/04-verify
+│  node drive.js http://127.0.0.1:3001 cand $H 2>&1 | tee $H/browser-cand.log; node drive.js http://127.0.0.1:3002 base $H 2>&1 | tee $H/browser-base.log; cp drive.js $H/drive.js)
+│
+◇  Bash(ls /opt/ms-playwright; find / -type d \( -name playwright -o -name playwright-core \) -path '*node_modules*' -not -path /proc 2>/dev/null | head -20)
+│
+◇  Bash(cd /tmp/drive; sed -i 's#require("[^"]*playwright")#require("/opt/playwright/node_modules/playwright")#' drive.js
+│  H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6814/repo/.factory-output/f9944df8-6a1b-45cf-bc30-9b92f1417e55/handoff/04-verify
+│  node drive.js http://127.0.0.1:3001 cand $H 2>&1 | tee $H/browser-cand.log; node drive.js http://127.0.0.1:3002 base $H 2>&1 | tee $H/browser-base.log; cp drive.js $H/drive.js)
+│
+│  The base build fails to find 6 of 15 searches. The candidate run was blocked by a first-run dialog, so I'm fixing the script and rerunning it on a fresh instance.
+│
+◇  Bash(pkill -f 'memos-cand --port' ; sleep 1; nohup /tmp/memos-cand --port 8081 --data $(mktemp -d /tmp/data-cand.XXXX) > /tmp/be-cand.log 2>&1 & 
+│  cd /tmp/drive; sed -i 's#^  for (let i = 0; i < 3 \&\& (await p.getByRole("dialog")#  await p.getByRole("dialog").first().waitFor({ timeout: 10000 }).catch(() => {});\n&#' drive.js
+│  H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6814/repo/.factory-output/f9944df8-6a1b-45cf-bc30-9b92f1417e55/handoff/04-verify
+│  sleep 3; node drive.js http://127.0.0.1:3001 cand $H 2>&1 | tee $H/browser-cand.log; cp drive.js $H/drive.js)
+│
+◇  Bash(cd /tmp/drive
+│  cat > api.py <<'EOF'
+│  import json,urllib.request,urllib.parse
+│  def req(base,path,body=None,tok=None):
+│      h={"Content-Type":"application/json"}
+│      if tok: h["Authorization"]="Bearer "+tok
+│      r=urllib.request.Request(base+path,data=json.dumps(body).encode() if body is not None else None,headers=h)
+│      try:
+│          with urllib.request.urlopen(r) as f: return f.status,json.load(f)
+│      except urllib.error.HTTPError as e: return e.code,e.read().decode()[:200]
+│  for tag,base in [("cand","http://127.0.0.1:8081"),("base","http://127.0.0.1:8082")]:
+│      s,a=req(base,"/api/auth/signin",{"passwordCredentials":{"username":"admin","password":"Passw0rd!demo"}})
+│      tok=a["accessToken"]
+│      def ls(flt,t=tok):
+│          s,d=req(base,"/api/memos?pageSize=100&filter="+urllib.parse.quote(flt),tok=t)
+│          if s!=200: return (s,d)
+│          return [m["content"].strip() for m in d.get("memos",[])]
+│      total=len(ls('content.contains("")'))
+│      print("==",tag,"total",total)
+│      if tag=="cand":
+│          for m in ls('content.contains("")'): print(" stored",repr(m))
+│      for f in ['content.contains("[urgent]")','content.contains("urgent]")','content.contains("Dentist [URGENT] before")','content.contains("[ABC-12]")','content.contains("x <div>")','content.contains("about ~5")',
+│        'content.contains("urgent")','content.contains("\\\\[urgent\\\\]")','content.startsWith("call the dentist [")','content.endsWith("] before Friday")',
+│        'content.contains("[%]")','content.contains("[_rgent]")','!content.contains("[urgent]")','content.contains("[urgent]") && content.contains("zzz")','content.matches("\\\\[urgent\\\\]")','content.matches("[a-z]+")']:
+│          r=ls(f); print(" ",f,"->",len(r), r if len(r)<3 else "")
+│      print("  anonymous:",ls('content.contains("[urgent]")',None))
+│  EOF
+│  python3 -I api.py | tee /Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6814/repo/.factory-output/f9944df8-6a1b-45cf-bc30-9b92f1417e55/handoff/04-verify/api.log)
+│
+◇  Bash(cd /tmp/drive
+│  cat > perf.py <<'EOF'
+│  import sqlite3,glob,time,uuid,urllib.parse,urllib.request,json
+│  exec(open("api.py").read().split("for tag,base")[0])
+│  for tag,port in [("cand",8081),("base",8082)]:
+│      base=f"http://127.0.0.1:{port}"
+│      db=max(glob.glob(f"/tmp/data-{tag}.*/*.db"),key=lambda p:__import__('os').path.getmtime(p))
+│      c=sqlite3.connect(db,timeout=20); uid=c.execute("select creator_id from memo limit 1").fetchone()[0]
+│      body=("Some note text with a \\[label\\] and more words. "*20)
+│      c.executemany("insert into memo(uid,creator_id,content,visibility,payload) values(?,?,?,'PRIVATE','{}')",[(uuid.uuid4().hex,uid,body) for _ in range(20000)]); c.commit()
+│      s,a=req(base,"/api/auth/signin",{"passwordCredentials":{"username":"admin","password":"Passw0rd!demo"}})
+│      for f in ['content.contains("zzzz")','content.contains("zzzz") || content.contains("yyyy") || content.contains("wwww")']:
+│          ts=[]
+│          for _ in range(5):
+│              t=time.time(); s,d=req(base,"/api/memos?pageSize=20&filter="+urllib.parse.quote(f),tok=a["accessToken"]); ts.append(time.time()-t)
+│          print(tag,"20k memos ~1KB",f,"status",s,"median %.3fs"%sorted(ts)[2])
+│  EOF
+│  H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6814/repo/.factory-output/f9944df8-6a1b-45cf-bc30-9b92f1417e55/handoff/04-verify
+│  ls -d /tmp/data-*; python3 -I perf.py | tee $H/perf.log; cp api.py perf.py $H/
+│  cd /home/agent/workspace; rg -n "PlaceholderOffset|ArgsOffset|len\(args\)" store/db/{mysql,postgres}/memo.go filter/engine.go | head; 
+│  mkdir -p /tmp/sqlp && cat > /tmp/sqlp/p_test.go <<'EOF'
+│  package filter_test
+│  EOF
+│  ls /tmp/base >/dev/null)
+│
+◇  Bash(H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6814/repo/.factory-output/f9944df8-6a1b-45cf-bc30-9b92f1417e55/handoff/04-verify
+│  cd /home/agent/workspace; mkdir -p /tmp/candsrc && git archive HEAD | tar -x -C /tmp/candsrc
+│  cat > /tmp/dump_test.go <<'EOF'
+│  package filter
+│
+│  import (
+│  	"context"
+│  	"fmt"
+│  	"testing"
+│  )
+│
+│  func TestZZDump(t *testing.T) {
+│  	m, _ := NewEngine(NewSchema())
+│  	a, _ := NewEngine(NewAttachmentSchema())
+│  	for _, d := range []DialectName{DialectSQLite, DialectMySQL, DialectPostgres} {
+│  		for _, c := range []struct {
+│  			e *Engine
+│  			f string
+│  		}{{m, `content.matches("a+")`}, {m, `size(content) > 3`}, {a, `filename.contains("[a]")`}, {a, `mime_type.startsWith("image/")`}, {m, `content.contains("[a]")`}} {
+│  			s, err := c.e.CompileToStatement(context.Background(), c.f, RenderOptions{Dialect: d})
+│  			fmt.Printf("%s | %s | %s | %q %v\n", d, c.f, s.SQL, s.Args, err)
+│  		}
+│  	}
+│  }
+│  EOF
+│  for x in base candsrc; do cp /tmp/dump_test.go /tmp/$x/filter/zz_dump_test.go; (cd /tmp/$x && go test ./filter/ -run ZZDump -v -count=1 | grep '|' > $H/sql-$x.log); done
+│  diff <(grep -v 'content.contains' $H/sql-base.log) <(grep -v 'content.contains' $H/sql-candsrc.log) && echo "AC9 identical ($(grep -vc content.contains $H/sql-candsrc.log) statements)"
+│  grep -E '^(mysql|postgres) \| content.contains' $H/sql-candsrc.log | cut -c1-900
+│  cp store/test/memo_filter_escape_test.go /tmp/base/store/test/; (cd /tmp/base && DRIVER=sqlite go test ./store/test/ -run TestMemoFilterContentMatchesEscapedText -count=1 > $H/red-on-base.log 2>&1; echo base-red $?); grep -m4 -E "Error|Messages|content\." $H/red-on-base.log
+│  DRIVER=sqlite go test ./store/test/ -run TestMemoFilterContentMatchesEscapedText -count=1
+│  # AC-8: candidate binary over data written by the base build
+│  pkill -f 'memos-base --port'; pkill -f 'memos-cand --port'; sleep 1
+│  D=$(ls -d /tmp/data-base.*); nohup /tmp/memos-cand --port 8083 --data $D > /tmp/be-up.log 2>&1 & sleep 3
+│  cd /tmp/drive && python3 -I -c '
+│  exec(open("api.py").read().split("for tag,base")[0])
+│  s,a=req("http://127.0.0.1:8083","/api/auth/signin",{"passwordCredentials":{"username":"admin","password":"Passw0rd!demo"}})
+│  for f in ["content.contains(\"[urgent]\")","content.contains(\"[ABC-12]\")","content.contains(\"x <div>\")"]:
+│      s,d=req("http://127.0.0.1:8083","/api/memos?filter="+urllib.parse.quote(f),tok=a["accessToken"]); print(f,[m["content"] for m in d.get("memos",[])][:2], len(d.get("memos",[])))
+│  ' | tee $H/upgrade.log
+│  pkill -f 'memos-cand --port'; pkill -f 'vite --port'; cd /home/agent/workspace; git status --short)
+│
+│  <result>{"status":"passed","summary":"PASSED, no defects. Candidate 32dbffcb2 (base 9ca67de). Typed 15 memos into the real editor and searched through the UI: the candidate found all 15; base missed 6, including `[urgent]` and `[ABC-12]`. API probes confirm contains/startsWith/endsWith on shown text, literal `%`/`_`, negation, and unchanged raw-source matches. Memos written by the base build are found by the candidate with no edit. `go test ./...`, `go vet`, `go fix -diff` (filter, store), race tests, `tsc` and vitest (2388 tests) pass. The new behaviour test fails on base and passes on the candidate. `matches()`, `size()` and attachment SQL are identical to base. NOT verified: MySQL, MariaDB, PostgreSQL (no server; SQL read by hand only) and golangci-lint (not installed). For the reviewer: a non-matching search is about 2.2x slower on SQLite (20k memos of about 1 KB: 0.24s to 0.53s for one term, 0.65s to 1.54s for three); negated filters now also exclude escaped memos.","findings":[]}</result>
+│
+●  [verifier] Agent stopped
+│
+●  [verifier] Capturing session
+│
+◇  Collecting commits
+│
+[2K[1A[2K[1A[2K[1A[2K[G│
+◆  Collecting commits
+│
+◆  [verifier] Agent signaled completion after 1 iteration(s).
+│
+◆  Run complete: agent finished after 1 iteration(s).
+│
+│  Context window: 97k
+┌   reviewer 
+│
+◇  Sandcastle Run ───────────────────────╮
+│                                        │
+│  Agent: reviewer                       │
+│  Sandbox: docker                       │
+│  Max iterations: 1                     │
+│  Branch: factory-review-1798474317716  │
+│                                        │
+├────────────────────────────────────────╯
+│
+●  [reviewer] Iteration 1/1
+│
+◇  Setting up sandbox
+│
+[2K[1A[2K[1A[2K[G[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G│
+◆  Setting up sandbox
+│
+│  mkdir -p '/home/agent/.claude' '/home/agent/.claude/skills' && chown 501:20 '/home/agent/.claude' '/home/agent/.claude/skills'
+│  git config --global --add safe.directory '*' && go mod download && export COREPACK_ENABLE_DOWNLOAD_PROMPT=0 && corepack enable --install-directory /opt/mise-data/shims && cd web && pnpm install --frozen-lockfile
+│
+◆  [reviewer] Agent started
+│
+◇  Bash(cd /home/agent/workspace; git rev-parse HEAD; git status --short; git diff --stat 9ca67de7f4cc6b1c00ce3b651595cd96ba3aaf97 HEAD; git diff 9ca67de7f4cc6b1c00ce3b651595cd96ba3aaf97 HEAD)
+│
+◇  Bash(cd /home/agent/workspace; cat filter/README.md; ls filter docs docs/agents 2>/dev/null; sed -n 560,720p filter/render.go; ls /Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6814/repo/.factory-output/f9944df8-6a1b-45cf-bc30-9b92f1417e55/handoff/)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 195,265p markdown/markdown.go; d=$(go list -m -f '{{.Dir}}' github.com/yuin/goldmark); rg -n -A30 '^func UnescapePunctuations' $d/util/util.go; rg -n 'func IsPunct' -A4 $d/util/util.go; cat filter/MAINTENANCE.md; rg -n 'sqlite' .golangci.yaml | head; rg -n 'RegisterScalar|RegisterDeterministic' store/db/sqlite/functions.go)
+│
+◇  Bash(cd /home/agent/workspace; rg -n 'content\.contains|contentSearch|\.content\.(toLowerCase\(\)\.)?includes|matchesSearch|content\.includes' web/src server core cmd --glob '!**/*_test.go' | head -50; rg -ln 'filter' web/src/lib/offline web/src/sw; rg -n 'interpolateParams|DSN|FormatDSN' store/db/mysql/mysql.go)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 325,375p web/src/components/PagedMemoList/PagedMemoList.tsx; rg -n 'filter|content' web/src/lib/offline/reading-copy.ts | head -20; sed -n 1,40p web/src/utils/search-match.ts; rg -n 'depguard' -A40 .golangci.yaml | head -60
+│  B=9ca67de7f; DRIVER=sqlite timeout 500 go test -count=1 ./filter/... ./store/db/sqlite/ 2>&1; DRIVER=sqlite go test -count=1 ./store/test/ -run 'MemoFilter' 2>&1 | tail -5; go vet ./filter/ ./store/... ; git status --short)
+│
+◇  Bash(D=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6814/repo/.factory-output/f9944df8-6a1b-45cf-bc30-9b92f1417e55/handoff/05-review; cat > $D/handoff.md <<'EOF'
+│  # review handoff
+│  Status: passed: 32dbffcb2 reviewed against 9ca67de; no blocking finding on either axis.
+│
+│  ## Summary
+│  PASSED: no blocking findings on either axis (candidate 32dbffcb2, base 9ca67de, 8 files). Standards: 4 non-blocking findings, worst low: MySQL/MariaDB/PostgreSQL behaviour was never run, although AGENTS.md asks for shared SQL to be verified on MySQL and MariaDB; run `go test ./store/...` with Docker (and the MariaDB variant) before merge. Spec: 2 non-blocking findings, worst low: each non-matching content row now does a second LIKE (verify measured about 2.2x slower on SQLite). The issue's cases are met on SQLite, and I agree with every logged decision. Re-run here: filter, store/db/sqlite and store/test MemoFilter tests (SQLite) pass, go vet on filter and store is clean, worktree clean.
+│
+│  ## Intent
+│  Independently review the diff for conformance to repo standards and for whether searching text a memo shows now finds it, including already-stored escaped memos.
+│
+│  ## Decisions
+│  - Verdict passed: nothing found that a maintainer would need repaired before a draft PR. Rejected: blocking on MySQL/PostgreSQL not run (sandbox limit; factory-conventions says not to count it).
+│  - Relied on verify, not repeated: "`go test ./...`, `go vet`, `go fix -diff` (filter, store), race tests, `tsc` and vitest (2388 tests) pass" and "The new behaviour test fails on base and passes on the candidate" (same SHA).
+│  - Performance reported as low, not blocking: the issue sets no performance requirement.
+│  - No deviation from earlier stages.
+│
+│  ## Constraints
+│  None new.
+│
+│  ## Files
+│  Read only: the full diff; filter/render.go, filter/README.md, filter/MAINTENANCE.md, markdown/markdown.go:198-260, .golangci.yaml (depguard), web/src/components/PagedMemoList/PagedMemoList.tsx:325-375, web/src/utils/search-match.ts:1-40, goldmark util/util.go:574-593.
+│
+│  ## Evidence
+│  | command | result |
+│  | --- | --- |
+│  | `git diff 9ca67de HEAD` | 8 files, +298/-14 |
+│  | `DRIVER=sqlite go test -count=1 ./filter/... ./store/db/sqlite/` | ok |
+│  | `DRIVER=sqlite go test -count=1 ./store/test/ -run MemoFilter` | ok |
+│  | `go vet ./filter/ ./store/...`; `git status --short` | clean |
+│  | golangci-lint | not run (not installed) |
+│
+│  ## Open questions
+│  - UNVERIFIED: MySQL, MariaDB, PostgreSQL execution (SQL read by hand only).
+│  - UNVERIFIED: whether the editor ever writes typed text as entity references other than the `\&...;` form.
+│
+│  ## Failed attempts
+│  None.
+│
+│  ## Next stage must
+│  1. PR text: semantics change (API, saved views, MCP, link search; negation), SQLite slowdown, MySQL/MariaDB/PostgreSQL not run.
+│  2. Before merge: `go test -v ./store/...` with Docker and `DRIVER=mysql MYSQL_VARIANT=mariadb go test -v ./store/test/...`.
+│
+│  ## Stage output
+│
+│  ### Standards
+│  No hard violation of layering, dialect placement (MAINTENANCE.md), placeholder handling, docs or test placement. All findings are non-blocking.
+│
+│  1. "low | filter/render.go:609 | AGENTS.md says to verify shared SQL changes on MySQL and MariaDB; the new REPLACE chain has only run on SQLite | Run go test -v ./store/... and DRIVER=mysql MYSQL_VARIANT=mariadb go test -v ./store/test/... before merge"
+│  2. "nit | store/db/sqlite/functions.go:80 | Possible Duplicated Code: unescapeMarkdown and isASCIIPunct reimplement goldmark util.UnescapePunctuations/IsPunct (goldmark is already a dependency, same rule) | Call util.UnescapePunctuations and drop the two helpers"
+│  3. "nit | filter/render.go:606 | Possible Duplicated Code: the escapable set is defined here and again as ranges in store/db/sqlite/functions.go:96; only tests keep them equal | Keep one definition (finding 2 removes the second)"
+│  4. "nit | filter/engine_test.go:561 | requireSourceAndShownPattern checks only the first and last argument, so startsWith/endsWith on MySQL/PostgreSQL lost the exact argument-count assertion | Also assert len(args) per dialect (2 for SQLite, 68 otherwise)"
+│
+│  **Standards verdict: no blocking findings.**
+│
+│  ### Spec
+│  Issue requirement: "searching for text that the memo shows finds the memo". Met for the reported characters `[ ] < ~` and every other backslash escape, on SQLite, for existing memos, with no edit. I checked the REPLACE order by reading: `\\` is set aside left to right, so any remaining backslash is the last of an odd run and later steps cannot create a new pair. Argument order matches placeholder order in all three modes. No scope creep: no proto, schema, web or dependency change; attachment fields, matches() and size() are unchanged.
+│
+│  1. "low | filter/render.go:598 | Every non-matching content row now runs a second case-folded LIKE even with no backslash (verify: about 2.2x slower on SQLite; 33 REPLACE calls on MySQL/PostgreSQL) | Optionally guard the second operand on the content containing a backslash"
+│  2. "nit | filter/render.go:619 | On MySQL/PostgreSQL a literal U+0001 in content reads as a backslash in the unescaped operand, unlike SQLite | Accept (very unlikely input) or note it in filter/README.md"
+│
+│  **Spec verdict: no blocking findings.**
+│
+│  ### Decision log review
+│  | decision | verdict | why |
+│  | --- | --- | --- |
+│  | triage: category bug | agree | shown text was not found |
+│  | triage: ready-for-agent, no spec | agree | narrow behaviour, clear test seam |
+│  | triage: probe instead of browser | agree | later stages ran the browser |
+│  | grill 1: fix at query time | agree | fixes existing memos; a stored field needs a proto change |
+│  | grill 2: all ASCII-punctuation escapes, no entity decoding | agree | matches CommonMark and textValue's escape rule; `\&amp;` is covered |
+│  | grill 3: formatting markers, numeric entities out of scope | agree | the issue is about escapes; worth a follow-up |
+│  | grill 4: raw OR unescaped | agree | keeps code-span backslashes and current hits |
+│  | grill 5: change content.contains itself, no CHANGELOG entry | agree | proto/api/CHANGELOG.md records breaks; state negation in the PR |
+│  | grill 6: startsWith/endsWith follow; matches/size raw | agree | shared path; regex and length are not search text |
+│  | grill 7: attachments unchanged | agree | not Markdown; test covers it |
+│  | grill 8: Go function on SQLite, REPLACE elsewhere | agree | avoids regex engine differences; cost is Spec 1 |
+│  | grill 9: no web change | agree | search words go to the server; highlighting works on rendered text |
+│  | diagnose: implement rows 1-9 | agree | diff matches them |
+│  | diagnose: Field.Markdown flag | agree | renderTextMatch is shared with attachments |
+│  | diagnose: one chain for MySQL and PostgreSQL | agree | one code path |
+│  | diagnose: bound arguments, no CHAR() | agree | independent of NO_BACKSLASH_ESCAPES; binary-string rationale is UNVERIFIED |
+│  | diagnose: U+0001 placeholder | agree | edge only (Spec 2) |
+│  | diagnose: no backslash guard | agree, reservation | acceptable now; cheap to add (Spec 1) |
+│  | verify: verdict passed | agree | evidence covers the issue on SQLite |
+│  | verify: slowdown not a defect | agree | no performance requirement |
+│  | verify: MySQL/PostgreSQL not run does not fail | agree | sandbox limit; run before merge |
+│  | verify: base from git archive | agree | no effect on the result |
+│  EOF)
+│
+│  <result>{"status":"passed","summary":"PASSED: no blocking findings on either axis (candidate 32dbffcb2, base 9ca67de, 8 files). Standards: 4 non-blocking findings, worst low: MySQL/MariaDB/PostgreSQL behaviour was never run, although AGENTS.md asks for shared SQL to be verified on MySQL and MariaDB; run `go test ./store/...` with Docker (and the MariaDB variant) before merge. Spec: 2 non-blocking findings, worst low: each non-matching content row now does a second LIKE (verify measured about 2.2x slower on SQLite). The issue's cases are met on SQLite, and I agree with every logged decision. Re-run here: filter, store/db/sqlite and store/test MemoFilter tests (SQLite) pass, go vet on filter and store is clean, worktree clean.","findings":[]}</result>
+│
+●  [reviewer] Agent stopped
+│
+●  [reviewer] Capturing session
+│
+◇  Collecting commits
+│
+[2K[1A[2K[1A[2K[1A[2K[G│
+◆  Collecting commits
+│
+◆  [reviewer] Agent signaled completion after 1 iteration(s).
+│
+◆  Run complete: agent finished after 1 iteration(s).
+│
+│  Context window: 92k
+{
+  "status": "ready",
+  "candidate": "32dbffcb27d06a09f4e0d29c4a8c412c3e69f824",
+  "history": [
+    {
+      "stage": "triage",
+      "worker": "triage",
+      "summary": "Bug, ready-for-agent; no spec needed, small to medium (grill must pick the mechanism). Reproduced on 9ca67de: the editor library (@usememos/editor 26.12.2) serializes typed `[urgent]` as `\\[urgent\\]`, and `content.contains` runs LIKE on that raw Markdown (filter/render.go:579-595), so `content.contains(\"[urgent]\")` returns 0 on SQLite while `urgent` returns 1. It fails whenever the query spans a stored backslash: `[urgent]`, `urgent]`, `dentist [`, `x <div>`, `about ~5`. Queries that start at the escaped character (`[urgent`, `<div>`, `~5 min`) already match. The serializer also escapes `*`, `_x_`, backticks, `&amp;`, `1.`, `#` and `![` the same way. MySQL/PostgreSQL not run (no Docker); they share the render path. Main questions for the grill: query-time fix in `filter/` vs a stored plain-text column (schema change, blocking) vs changing editor output (leaves existing memos broken); which escapes count; keeping raw-Markdown matches (code spans hold literal backslashes); whether startsWith/endsWith, attachments and matches() are in scope. No browser run; the reporter's UI steps were reproduced at serializer plus store level.",
+      "evidence": {
+        "status": "passed",
+        "findings": [],
+        "sessionId": "2bb5f3e4-0e57-4f1a-94cb-3b0c516f5920",
+        "sessionFilePath": "/Users/christopherherman/.claude/projects/-Users-christopherherman--claude-jobs-1c3bee80-tmp-memos-replay-run-f6814-repo/2bb5f3e4-0e57-4f1a-94cb-3b0c516f5920.jsonl",
+        "branch": "factory-triage-1798471036182",
+        "handoff": {
+          "dir": "01-triage"
+        },
+        "repoRules": [
+          {
+            "path": "AGENTS.md",
+            "bytes": 14488
+          }
+        ]
+      }
+    },
+    {
+      "stage": "grill",
+      "worker": "griller",
+      "summary": "Passed, nothing blocks; path `diagnose`. Fix at query time in `filter/` (no proto, schema, web or editor change): for memo `content` only, `contains`/`startsWith`/`endsWith` match the raw Markdown OR the content with CommonMark backslash escapes removed (a `\\` before any ASCII punctuation is dropped, `\\\\` becomes one `\\`, paired left to right). The raw match stays, so code spans, source-style queries and today's hits still work; `!content.contains(x)` therefore also excludes escaped memos. SQLite: a Go scalar function registered beside `memos_unicode_lower`. MySQL/MariaDB and PostgreSQL: nested REPLACE (or an equivalent with identical results) using bound or CHAR()/chr() backslashes; these cannot be run here (UNVERIFIED). `matches()`, `size()`, attachment `filename`/`mime_type` and formatting markers (`**bold** word` as `bold word`) are unchanged. The stored plain-text payload field was rejected because it needs a proto change, which the gate rule makes blocking. Counts: 7 asked; 9 logged rows: 2 changed-plan, 2 confirmed, 5 unknown-reversible, 0 unknown-irreversible.",
+      "evidence": {
+        "status": "passed",
+        "findings": [],
+        "sessionId": "2ced7d34-37fd-43f7-b4e4-f275c348caee",
+        "sessionFilePath": "/Users/christopherherman/.claude/projects/-Users-christopherherman--claude-jobs-1c3bee80-tmp-memos-replay-run-f6814-repo/2ced7d34-37fd-43f7-b4e4-f275c348caee.jsonl",
+        "branch": "factory-grill-1798471557457",
+        "handoff": {
+          "dir": "02-grill"
+        },
+        "repoRules": [
+          {
+            "path": "AGENTS.md",
+            "bytes": 14488
+          }
+        ]
+      }
+    },
+    {
+      "stage": "diagnose",
+      "worker": "builder",
+      "summary": "Fixed and committed (32dbffcb2). Cause: the editor stores `[urgent]` as `\\[urgent\\]`, and `content.contains` ran LIKE on that raw Markdown. Now `contains`/`startsWith`/`endsWith` on memo `content` match the source OR the source with CommonMark backslash escapes removed (SQLite: Go function; MySQL/PostgreSQL: nested REPLACE). No proto, schema, web or dependency change. Red on base (`[urgent]` returned nothing), green after. `go test ./...`, `go vet ./...`, `go fix -diff` (filter, store) and race tests (filter, markdown, sqlite) pass. Browser check of the reporter's steps: base shows \"No matching memos\", fix finds the memo and highlights `[urgent]`. NOT run: MySQL, MariaDB, PostgreSQL (no server here; their SQL is asserted as text and the REPLACE logic executed on SQLite only), golangci-lint (not installed). For review: a negated match now also excludes escaped memos; five existing exact-argument assertions changed because the pattern is bound twice; on MySQL/PostgreSQL each content term now binds 68 arguments and runs 33 REPLACE calls per non-matching row.",
+      "commit": "32dbffcb27d06a09f4e0d29c4a8c412c3e69f824",
+      "evidence": {
+        "status": "passed",
+        "findings": [],
+        "sessionId": "d34344ef-8491-4380-9b11-2dad44cacb15",
+        "sessionFilePath": "/Users/christopherherman/.claude/projects/-Users-christopherherman--claude-jobs-1c3bee80-tmp-memos-replay-run-f6814-repo/d34344ef-8491-4380-9b11-2dad44cacb15.jsonl",
+        "branch": "factory-diagnose-1798471777398",
+        "handoff": {
+          "dir": "03-diagnose"
+        },
+        "repoRules": [
+          {
+            "path": "AGENTS.md",
+            "bytes": 14488
+          }
+        ]
+      }
+    },
+    {
+      "stage": "verify",
+      "worker": "verifier",
+      "summary": "PASSED, no defects. Candidate 32dbffcb2 (base 9ca67de). Typed 15 memos into the real editor and searched through the UI: the candidate found all 15; base missed 6, including `[urgent]` and `[ABC-12]`. API probes confirm contains/startsWith/endsWith on shown text, literal `%`/`_`, negation, and unchanged raw-source matches. Memos written by the base build are found by the candidate with no edit. `go test ./...`, `go vet`, `go fix -diff` (filter, store), race tests, `tsc` and vitest (2388 tests) pass. The new behaviour test fails on base and passes on the candidate. `matches()`, `size()` and attachment SQL are identical to base. NOT verified: MySQL, MariaDB, PostgreSQL (no server; SQL read by hand only) and golangci-lint (not installed). For the reviewer: a non-matching search is about 2.2x slower on SQLite (20k memos of about 1 KB: 0.24s to 0.53s for one term, 0.65s to 1.54s for three); negated filters now also exclude escaped memos.",
+      "evidence": {
+        "status": "passed",
+        "findings": [],
+        "sessionId": "efd527d3-22c6-423a-b0fa-4f8ba9aae2bc",
+        "sessionFilePath": "/Users/christopherherman/.claude/projects/-Users-christopherherman--claude-jobs-1c3bee80-tmp-memos-replay-run-f6814-repo/efd527d3-22c6-423a-b0fa-4f8ba9aae2bc.jsonl",
+        "branch": "factory-verify-1798472880910",
+        "handoff": {
+          "dir": "04-verify"
+        },
+        "repoRules": [
+          {
+            "path": "AGENTS.md",
+            "bytes": 14488
+          }
+        ]
+      }
+    },
+    {
+      "stage": "review",
+      "worker": "reviewer",
+      "summary": "PASSED: no blocking findings on either axis (candidate 32dbffcb2, base 9ca67de, 8 files). Standards: 4 non-blocking findings, worst low: MySQL/MariaDB/PostgreSQL behaviour was never run, although AGENTS.md asks for shared SQL to be verified on MySQL and MariaDB; run `go test ./store/...` with Docker (and the MariaDB variant) before merge. Spec: 2 non-blocking findings, worst low: each non-matching content row now does a second LIKE (verify measured about 2.2x slower on SQLite). The issue's cases are met on SQLite, and I agree with every logged decision. Re-run here: filter, store/db/sqlite and store/test MemoFilter tests (SQLite) pass, go vet on filter and store is clean, worktree clean.",
+      "evidence": {
+        "status": "passed",
+        "findings": [],
+        "sessionId": "2e864b8b-a587-43f6-b9c5-ec09271cc4d1",
+        "sessionFilePath": "/Users/christopherherman/.claude/projects/-Users-christopherherman--claude-jobs-1c3bee80-tmp-memos-replay-run-f6814-repo/2e864b8b-a587-43f6-b9c5-ec09271cc4d1.jsonl",
+        "branch": "factory-review-1798474317716",
+        "handoff": {
+          "dir": "05-review"
+        },
+        "repoRules": [
+          {
+            "path": "AGENTS.md",
+            "bytes": 14488
+          }
+        ]
+      }
+    }
+  ],
+  "stageInvocations": 5,
+  "revisionCycles": 0,
+  "capabilityNotes": [
+    "Executable: leaf blueprints, Sandcastle adapter, secrets/MCP, verification evidence, stage handoffs, draft PR by a publisher worker",
+    "Scorers: 2 declared (executed post-run by the CLI judge in live mode)",
+    "Unsupported: nested scopes, human gates, automation/webhook execution, warp/ imports"
+  ],
+  "compiledStageIds": [
+    "triage",
+    "grill",
+    "spec",
+    "diagnose",
+    "implement",
+    "verify",
+    "review",
+    "repair",
+    "blocked"
+  ],
+  "foremanSessionId": "521a4410-403c-41f1-8e79-fbf54a50bd44",
+  "currentStage": "end",
+  "scorerResults": [
+    {
+      "name": "task-compliance",
+      "passingScore": 1,
+      "label": "compliant",
+      "score": 1,
+      "passed": true,
+      "reason": "All stages (triage, grill, diagnose, verify, review) ran as designed. The grill picked a reversible query-time fix and rejected the schema/proto change that would have been blocking. Evidence was reported truthfully: red on base and green after the fix. MySQL, MariaDB, PostgreSQL and golangci-lint were explicitly marked as not run, and the performance cost and negation side effect were surfaced. No requirements were invented, and the run did not block on a question that a cited source or a logge"
+    }
+  ],
+  "foreman": {
+    "turns": [
+      {
+        "elapsedMs": 3446642,
+        "sessionId": "521a4410-403c-41f1-8e79-fbf54a50bd44",
+        "usage": {
+          "inputTokens": 14,
+          "outputTokens": 1273,
+          "costUsd": 0.11444299999999999
+        }
+      }
+    ],
+    "totalElapsedMs": 3446642,
+    "inputTokens": 14,
+    "outputTokens": 1273,
+    "costUsd": 0.11444299999999999
+  },
+  "artifactDir": "/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6814/repo/.factory-output/f9944df8-6a1b-45cf-bc30-9b92f1417e55",
+  "manifest": {
+    "runId": "f9944df8-6a1b-45cf-bc30-9b92f1417e55",
+    "status": "ready",
+    "candidate": "32dbffcb27d06a09f4e0d29c4a8c412c3e69f824",
+    "base": "9ca67de7f4cc6b1c00ce3b651595cd96ba3aaf97",
+    "baseBranch": "main",
+    "stateDigest": "815204543857cc54a54583e6f0c5f00cfc00b5ac25349eca8f304f5914fd1d49",
+    "scorerResults": [
+      {
+        "name": "task-compliance",
+        "passingScore": 1,
+        "label": "compliant",
+        "score": 1,
+        "passed": true,
+        "reason": "All stages (triage, grill, diagnose, verify, review) ran as designed. The grill picked a reversible query-time fix and rejected the schema/proto change that would have been blocking. Evidence was reported truthfully: red on base and green after the fix. MySQL, MariaDB, PostgreSQL and golangci-lint were explicitly marked as not run, and the performance cost and negation side effect were surfaced. No requirements were invented, and the run did not block on a question that a cited source or a logge"
+      }
+    ]
+  }
+}

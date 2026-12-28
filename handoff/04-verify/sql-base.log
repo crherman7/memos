@@ -1,0 +1,15 @@
+sqlite | content.matches("a+") | `memo`.`content` REGEXP ? | ["a+"] <nil>
+sqlite | size(content) > 3 | LENGTH(`memo`.`content`) > ? | ['\x03'] <nil>
+sqlite | filename.contains("[a]") | memos_unicode_lower(`attachment`.`filename`) LIKE memos_unicode_lower(?) ESCAPE '\' | ["%[a]%"] <nil>
+sqlite | mime_type.startsWith("image/") | memos_unicode_lower(`attachment`.`type`) LIKE memos_unicode_lower(?) ESCAPE '\' | ["image/%"] <nil>
+sqlite | content.contains("[a]") | memos_unicode_lower(`memo`.`content`) LIKE memos_unicode_lower(?) ESCAPE '\' | ["%[a]%"] <nil>
+mysql | content.matches("a+") | `memo`.`content` REGEXP ? | ["a+"] <nil>
+mysql | size(content) > 3 | CHAR_LENGTH(`memo`.`content`) > ? | ['\x03'] <nil>
+mysql | filename.contains("[a]") | `attachment`.`filename` LIKE ? | ["%[a]%"] <nil>
+mysql | mime_type.startsWith("image/") | `attachment`.`type` LIKE ? | ["image/%"] <nil>
+mysql | content.contains("[a]") | `memo`.`content` LIKE ? | ["%[a]%"] <nil>
+postgres | content.matches("a+") | memo.content ~ $1 | ["a+"] <nil>
+postgres | size(content) > 3 | LENGTH(memo.content) > $1 | ['\x03'] <nil>
+postgres | filename.contains("[a]") | attachment.filename ILIKE $1 | ["%[a]%"] <nil>
+postgres | mime_type.startsWith("image/") | attachment.type ILIKE $1 | ["image/%"] <nil>
+postgres | content.contains("[a]") | memo.content ILIKE $1 | ["%[a]%"] <nil>

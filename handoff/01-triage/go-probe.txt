@@ -1,0 +1,11 @@
+PROBE content.contains("urgent")         => 1
+PROBE content.contains("[urgent]")       => 0
+PROBE content.contains("\\[urgent\\]")   => 1
+PROBE content.contains("<div>")          => 1
+PROBE content.contains("~5")             => 1
+PROBE content.contains("[urgent")        => 1
+PROBE content.contains("urgent]")        => 0
+PROBE content.contains("dentist [")      => 0
+PROBE content.contains("x <div>")        => 0
+PROBE content.contains("about ~5")       => 0
+PROBE content.contains("~5 min")         => 1

@@ -1,0 +1,5 @@
+{"level":50,"time":1798471032522,"pid":58314,"hostname":"Christophers-MacBook-Pro.local","msg":"Claude Code: 7 worker(s) and the foreman bill your Claude subscription (token from the macOS Keychain); isolated config in /Users/christopherherman/.local/state/factory/claude-code."}
+{"level":50,"time":1798471034224,"pid":58314,"hostname":"Christophers-MacBook-Pro.local","runId":"f9944df8-6a1b-45cf-bc30-9b92f1417e55","msg":"Foreman turn 1 starting (session new)"}
+{"level":50,"time":1798471035101,"pid":58314,"hostname":"Christophers-MacBook-Pro.local","runId":"f9944df8-6a1b-45cf-bc30-9b92f1417e55","msg":"Foreman turn 1: first output received after 877ms"}
+{"level":50,"time":1798474483656,"pid":58314,"hostname":"Christophers-MacBook-Pro.local","runId":"f9944df8-6a1b-45cf-bc30-9b92f1417e55","msg":"Foreman: 1 turn(s), 3446642ms, 14 in / 1273 out tokens, $0.1144 (foreman turns only; workers metered separately)."}
+{"level":50,"time":1798474483659,"pid":58314,"hostname":"Christophers-MacBook-Pro.local","msg":"Stage handoffs: /Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6814/repo/.factory-output/f9944df8-6a1b-45cf-bc30-9b92f1417e55/handoff"}

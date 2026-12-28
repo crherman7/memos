@@ -1,0 +1,132 @@
+{
+  "status": "ready",
+  "candidate": "32dbffcb27d06a09f4e0d29c4a8c412c3e69f824",
+  "history": [
+    {
+      "stage": "triage",
+      "worker": "triage",
+      "summary": "Bug, ready-for-agent; no spec needed, small to medium (grill must pick the mechanism). Reproduced on 9ca67de: the editor library (@usememos/editor 26.12.2) serializes typed `[urgent]` as `\\[urgent\\]`, and `content.contains` runs LIKE on that raw Markdown (filter/render.go:579-595), so `content.contains(\"[urgent]\")` returns 0 on SQLite while `urgent` returns 1. It fails whenever the query spans a stored backslash: `[urgent]`, `urgent]`, `dentist [`, `x <div>`, `about ~5`. Queries that start at the escaped character (`[urgent`, `<div>`, `~5 min`) already match. The serializer also escapes `*`, `_x_`, backticks, `&amp;`, `1.`, `#` and `![` the same way. MySQL/PostgreSQL not run (no Docker); they share the render path. Main questions for the grill: query-time fix in `filter/` vs a stored plain-text column (schema change, blocking) vs changing editor output (leaves existing memos broken); which escapes count; keeping raw-Markdown matches (code spans hold literal backslashes); whether startsWith/endsWith, attachments and matches() are in scope. No browser run; the reporter's UI steps were reproduced at serializer plus store level.",
+      "evidence": {
+        "status": "passed",
+        "findings": [],
+        "sessionId": "2bb5f3e4-0e57-4f1a-94cb-3b0c516f5920",
+        "sessionFilePath": "/Users/christopherherman/.claude/projects/-Users-christopherherman--claude-jobs-1c3bee80-tmp-memos-replay-run-f6814-repo/2bb5f3e4-0e57-4f1a-94cb-3b0c516f5920.jsonl",
+        "branch": "factory-triage-1798471036182",
+        "handoff": {
+          "dir": "01-triage"
+        },
+        "repoRules": [
+          {
+            "path": "AGENTS.md",
+            "bytes": 14488
+          }
+        ]
+      }
+    },
+    {
+      "stage": "grill",
+      "worker": "griller",
+      "summary": "Passed, nothing blocks; path `diagnose`. Fix at query time in `filter/` (no proto, schema, web or editor change): for memo `content` only, `contains`/`startsWith`/`endsWith` match the raw Markdown OR the content with CommonMark backslash escapes removed (a `\\` before any ASCII punctuation is dropped, `\\\\` becomes one `\\`, paired left to right). The raw match stays, so code spans, source-style queries and today's hits still work; `!content.contains(x)` therefore also excludes escaped memos. SQLite: a Go scalar function registered beside `memos_unicode_lower`. MySQL/MariaDB and PostgreSQL: nested REPLACE (or an equivalent with identical results) using bound or CHAR()/chr() backslashes; these cannot be run here (UNVERIFIED). `matches()`, `size()`, attachment `filename`/`mime_type` and formatting markers (`**bold** word` as `bold word`) are unchanged. The stored plain-text payload field was rejected because it needs a proto change, which the gate rule makes blocking. Counts: 7 asked; 9 logged rows: 2 changed-plan, 2 confirmed, 5 unknown-reversible, 0 unknown-irreversible.",
+      "evidence": {
+        "status": "passed",
+        "findings": [],
+        "sessionId": "2ced7d34-37fd-43f7-b4e4-f275c348caee",
+        "sessionFilePath": "/Users/christopherherman/.claude/projects/-Users-christopherherman--claude-jobs-1c3bee80-tmp-memos-replay-run-f6814-repo/2ced7d34-37fd-43f7-b4e4-f275c348caee.jsonl",
+        "branch": "factory-grill-1798471557457",
+        "handoff": {
+          "dir": "02-grill"
+        },
+        "repoRules": [
+          {
+            "path": "AGENTS.md",
+            "bytes": 14488
+          }
+        ]
+      }
+    },
+    {
+      "stage": "diagnose",
+      "worker": "builder",
+      "summary": "Fixed and committed (32dbffcb2). Cause: the editor stores `[urgent]` as `\\[urgent\\]`, and `content.contains` ran LIKE on that raw Markdown. Now `contains`/`startsWith`/`endsWith` on memo `content` match the source OR the source with CommonMark backslash escapes removed (SQLite: Go function; MySQL/PostgreSQL: nested REPLACE). No proto, schema, web or dependency change. Red on base (`[urgent]` returned nothing), green after. `go test ./...`, `go vet ./...`, `go fix -diff` (filter, store) and race tests (filter, markdown, sqlite) pass. Browser check of the reporter's steps: base shows \"No matching memos\", fix finds the memo and highlights `[urgent]`. NOT run: MySQL, MariaDB, PostgreSQL (no server here; their SQL is asserted as text and the REPLACE logic executed on SQLite only), golangci-lint (not installed). For review: a negated match now also excludes escaped memos; five existing exact-argument assertions changed because the pattern is bound twice; on MySQL/PostgreSQL each content term now binds 68 arguments and runs 33 REPLACE calls per non-matching row.",
+      "commit": "32dbffcb27d06a09f4e0d29c4a8c412c3e69f824",
+      "evidence": {
+        "status": "passed",
+        "findings": [],
+        "sessionId": "d34344ef-8491-4380-9b11-2dad44cacb15",
+        "sessionFilePath": "/Users/christopherherman/.claude/projects/-Users-christopherherman--claude-jobs-1c3bee80-tmp-memos-replay-run-f6814-repo/d34344ef-8491-4380-9b11-2dad44cacb15.jsonl",
+        "branch": "factory-diagnose-1798471777398",
+        "handoff": {
+          "dir": "03-diagnose"
+        },
+        "repoRules": [
+          {
+            "path": "AGENTS.md",
+            "bytes": 14488
+          }
+        ]
+      }
+    },
+    {
+      "stage": "verify",
+      "worker": "verifier",
+      "summary": "PASSED, no defects. Candidate 32dbffcb2 (base 9ca67de). Typed 15 memos into the real editor and searched through the UI: the candidate found all 15; base missed 6, including `[urgent]` and `[ABC-12]`. API probes confirm contains/startsWith/endsWith on shown text, literal `%`/`_`, negation, and unchanged raw-source matches. Memos written by the base build are found by the candidate with no edit. `go test ./...`, `go vet`, `go fix -diff` (filter, store), race tests, `tsc` and vitest (2388 tests) pass. The new behaviour test fails on base and passes on the candidate. `matches()`, `size()` and attachment SQL are identical to base. NOT verified: MySQL, MariaDB, PostgreSQL (no server; SQL read by hand only) and golangci-lint (not installed). For the reviewer: a non-matching search is about 2.2x slower on SQLite (20k memos of about 1 KB: 0.24s to 0.53s for one term, 0.65s to 1.54s for three); negated filters now also exclude escaped memos.",
+      "evidence": {
+        "status": "passed",
+        "findings": [],
+        "sessionId": "efd527d3-22c6-423a-b0fa-4f8ba9aae2bc",
+        "sessionFilePath": "/Users/christopherherman/.claude/projects/-Users-christopherherman--claude-jobs-1c3bee80-tmp-memos-replay-run-f6814-repo/efd527d3-22c6-423a-b0fa-4f8ba9aae2bc.jsonl",
+        "branch": "factory-verify-1798472880910",
+        "handoff": {
+          "dir": "04-verify"
+        },
+        "repoRules": [
+          {
+            "path": "AGENTS.md",
+            "bytes": 14488
+          }
+        ]
+      }
+    },
+    {
+      "stage": "review",
+      "worker": "reviewer",
+      "summary": "PASSED: no blocking findings on either axis (candidate 32dbffcb2, base 9ca67de, 8 files). Standards: 4 non-blocking findings, worst low: MySQL/MariaDB/PostgreSQL behaviour was never run, although AGENTS.md asks for shared SQL to be verified on MySQL and MariaDB; run `go test ./store/...` with Docker (and the MariaDB variant) before merge. Spec: 2 non-blocking findings, worst low: each non-matching content row now does a second LIKE (verify measured about 2.2x slower on SQLite). The issue's cases are met on SQLite, and I agree with every logged decision. Re-run here: filter, store/db/sqlite and store/test MemoFilter tests (SQLite) pass, go vet on filter and store is clean, worktree clean.",
+      "evidence": {
+        "status": "passed",
+        "findings": [],
+        "sessionId": "2e864b8b-a587-43f6-b9c5-ec09271cc4d1",
+        "sessionFilePath": "/Users/christopherherman/.claude/projects/-Users-christopherherman--claude-jobs-1c3bee80-tmp-memos-replay-run-f6814-repo/2e864b8b-a587-43f6-b9c5-ec09271cc4d1.jsonl",
+        "branch": "factory-review-1798474317716",
+        "handoff": {
+          "dir": "05-review"
+        },
+        "repoRules": [
+          {
+            "path": "AGENTS.md",
+            "bytes": 14488
+          }
+        ]
+      }
+    }
+  ],
+  "stageInvocations": 5,
+  "revisionCycles": 0,
+  "capabilityNotes": [
+    "Executable: leaf blueprints, Sandcastle adapter, secrets/MCP, verification evidence, stage handoffs, draft PR by a publisher worker",
+    "Scorers: 2 declared (executed post-run by the CLI judge in live mode)",
+    "Unsupported: nested scopes, human gates, automation/webhook execution, warp/ imports"
+  ],
+  "compiledStageIds": [
+    "triage",
+    "grill",
+    "spec",
+    "diagnose",
+    "implement",
+    "verify",
+    "review",
+    "repair",
+    "blocked"
+  ],
+  "foremanSessionId": "521a4410-403c-41f1-8e79-fbf54a50bd44",
+  "currentStage": "end"
+}

@@ -1,0 +1,27 @@
+2026/12/28 16:11:13 INFO initializing new database with latest schema file=migration/sqlite/LATEST.sql
+2026/12/28 16:11:13 INFO database initialized successfully schemaVersion=26.12.2
+--- FAIL: TestMemoFilterContentMatchesEscapedText (0.22s)
+    memo_filter_escape_test.go:64: 
+        	Error Trace:	/tmp/base/store/test/memo_filter_escape_test.go:64
+        	Error:      	elements differ
+        	            	
+        	            	extra elements in list A:
+        	            	([]interface {}) (len=1) {
+        	            	 (string) (len=11) "memo-urgent"
+        	            	}
+        	            	
+        	            	
+        	            	listA:
+        	            	([]string) (len=1) {
+        	            	 (string) (len=11) "memo-urgent"
+        	            	}
+        	            	
+        	            	
+        	            	listB:
+        	            	([]string) {
+        	            	}
+        	Test:       	TestMemoFilterContentMatchesEscapedText
+        	Messages:   	content.contains("[urgent]")
+FAIL
+FAIL	github.com/usememos/memos/store/test	0.237s
+FAIL

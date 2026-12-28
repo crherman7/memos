@@ -1,0 +1,9 @@
+{
+  "stage": "review",
+  "worker": "reviewer",
+  "status": "passed",
+  "model": "sonnet",
+  "startedAt": "2026-12-28T16:11:57.711Z",
+  "finishedAt": "2026-12-28T16:14:33.056Z",
+  "handoffWrittenBy": "stage"
+}

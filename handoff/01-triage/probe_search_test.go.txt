@@ -1,0 +1,19 @@
+package test
+
+import (
+	"fmt"
+	"testing"
+)
+
+func TestTriageEscapedSearch(t *testing.T) {
+	t.Parallel()
+	tc := NewMemoFilterTestContext(t)
+	defer tc.Close()
+	tc.CreateMemo(NewMemoBuilder("m-urgent", tc.User.ID).Content("Call the dentist \\[urgent\\] before Friday\n"))
+	tc.CreateMemo(NewMemoBuilder("m-lt", tc.User.ID).Content("x \\<div>\n"))
+	tc.CreateMemo(NewMemoBuilder("m-tilde", tc.User.ID).Content("about \\~5 min\n"))
+	for _, q := range []string{`urgent`, `[urgent]`, `\\[urgent\\]`, `<div>`, `~5`} {
+		f := fmt.Sprintf(`content.contains("%s")`, q)
+		fmt.Printf("PROBE %-34s => %d\n", f, len(tc.ListWithFilter(f)))
+	}
+}

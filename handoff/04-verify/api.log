@@ -1,0 +1,51 @@
+== cand total 15
+ stored 'see https://example.com/a_b~c[1] now'
+ stored 'inline `a[0]\\[1\\]` code'
+ stored '**bold** word'
+ stored '# heading \\[draft\\]'
+ stored '1. not a list \\[x\\]'
+ stored 'shrug ¯\\\\\\_(ツ)\\_/¯ ok'
+ stored 'path C:\\new\\\\\\[dir\\] end'
+ stored 'press the \\` key'
+ stored 'typed \\&amp; literally'
+ stored 'name snake_case\\_ and \\_lead'
+ stored 'glob \\*.txt files'
+ stored 'takes about \\~5 minutes'
+ stored 'wrap x \\<div> here'
+ stored 'ticket \\[ABC-12\\]'
+ stored 'Call the dentist \\[urgent\\] before Friday'
+  content.contains("[urgent]") -> 1 ['Call the dentist \\[urgent\\] before Friday']
+  content.contains("urgent]") -> 1 ['Call the dentist \\[urgent\\] before Friday']
+  content.contains("Dentist [URGENT] before") -> 1 ['Call the dentist \\[urgent\\] before Friday']
+  content.contains("[ABC-12]") -> 1 ['ticket \\[ABC-12\\]']
+  content.contains("x <div>") -> 1 ['wrap x \\<div> here']
+  content.contains("about ~5") -> 1 ['takes about \\~5 minutes']
+  content.contains("urgent") -> 1 ['Call the dentist \\[urgent\\] before Friday']
+  content.contains("\\[urgent\\]") -> 1 ['Call the dentist \\[urgent\\] before Friday']
+  content.startsWith("call the dentist [") -> 1 ['Call the dentist \\[urgent\\] before Friday']
+  content.endsWith("] before Friday") -> 1 ['Call the dentist \\[urgent\\] before Friday']
+  content.contains("[%]") -> 0 []
+  content.contains("[_rgent]") -> 0 []
+  !content.contains("[urgent]") -> 14 
+  content.contains("[urgent]") && content.contains("zzz") -> 0 []
+  content.matches("\\[urgent\\]") -> 0 []
+  content.matches("[a-z]+") -> 15 
+  anonymous: (401, '{"code":16, "message":"authentication required", "details":[]}')
+== base total 15
+  content.contains("[urgent]") -> 0 []
+  content.contains("urgent]") -> 0 []
+  content.contains("Dentist [URGENT] before") -> 0 []
+  content.contains("[ABC-12]") -> 0 []
+  content.contains("x <div>") -> 0 []
+  content.contains("about ~5") -> 0 []
+  content.contains("urgent") -> 1 ['Call the dentist \\[urgent\\] before Friday']
+  content.contains("\\[urgent\\]") -> 1 ['Call the dentist \\[urgent\\] before Friday']
+  content.startsWith("call the dentist [") -> 0 []
+  content.endsWith("] before Friday") -> 1 ['Call the dentist \\[urgent\\] before Friday']
+  content.contains("[%]") -> 0 []
+  content.contains("[_rgent]") -> 0 []
+  !content.contains("[urgent]") -> 15 
+  content.contains("[urgent]") && content.contains("zzz") -> 0 []
+  content.matches("\\[urgent\\]") -> 0 []
+  content.matches("[a-z]+") -> 15 
+  anonymous: (401, '{"code":16, "message":"authentication required", "details":[]}')

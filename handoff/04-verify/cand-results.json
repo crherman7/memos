@@ -1,0 +1,135 @@
+[
+ {
+  "typed": "Call the dentist [urgent] before Friday",
+  "q": "[urgent]",
+  "found": true,
+  "highlights": [
+   "[urgent]"
+  ]
+ },
+ {
+  "typed": "ticket [ABC-12]",
+  "q": "[ABC-12]",
+  "found": true,
+  "highlights": [
+   "[ABC-12]"
+  ]
+ },
+ {
+  "typed": "wrap x <div> here",
+  "q": "x <div>",
+  "found": true,
+  "highlights": [
+   "x",
+   "<div>"
+  ]
+ },
+ {
+  "typed": "takes about ~5 minutes",
+  "q": "about ~5",
+  "found": true,
+  "highlights": [
+   "about",
+   "~5"
+  ]
+ },
+ {
+  "typed": "glob *.txt files",
+  "q": "glob *.txt",
+  "found": true,
+  "highlights": [
+   "glob",
+   "*.txt"
+  ]
+ },
+ {
+  "typed": "name snake_case_ and _lead",
+  "q": "and _lead",
+  "found": true,
+  "highlights": [
+   "and",
+   "_lead"
+  ]
+ },
+ {
+  "typed": "typed &amp; literally",
+  "q": "typed &amp; literally",
+  "found": true,
+  "highlights": [
+   "typed",
+   "&amp;",
+   "literally"
+  ]
+ },
+ {
+  "typed": "press the ` key",
+  "q": "the ` key",
+  "found": true,
+  "highlights": [
+   "the",
+   "`",
+   "key"
+  ]
+ },
+ {
+  "typed": "path C:\\new\\[dir] end",
+  "q": "C:\\new\\[dir]",
+  "found": true,
+  "highlights": [
+   "C:\\new\\[dir]"
+  ]
+ },
+ {
+  "typed": "shrug ¯\\_(ツ)_/¯ ok",
+  "q": "¯\\_(ツ)_/¯",
+  "found": true,
+  "highlights": [
+   "¯\\_(ツ)_/¯"
+  ]
+ },
+ {
+  "typed": "1. not a list [x]",
+  "q": "not a list [x]",
+  "found": true,
+  "highlights": [
+   "not",
+   "a",
+   "list",
+   "[x]"
+  ]
+ },
+ {
+  "typed": "# heading [draft]",
+  "q": "heading [draft]",
+  "found": true,
+  "highlights": [
+   "heading",
+   "[draft]"
+  ]
+ },
+ {
+  "typed": "**bold** word",
+  "q": "bold word",
+  "found": true,
+  "highlights": [
+   "bold",
+   "word"
+  ]
+ },
+ {
+  "typed": "inline `a[0]\\[1\\]` code",
+  "q": "a[0]\\[1\\]",
+  "found": true,
+  "highlights": [
+   "a[0]\\[1\\]"
+  ]
+ },
+ {
+  "typed": "see https://example.com/a_b~c[1] now",
+  "q": "a_b~c[1]",
+  "found": true,
+  "highlights": [
+   "a_b~c[1]"
+  ]
+ }
+]
