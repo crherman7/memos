@@ -1,0 +1,55 @@
+2026/12/28 14:43:21 INFO initializing new database with latest schema file=migration/sqlite/LATEST.sql
+2026/12/28 14:43:21 INFO database initialized successfully schemaVersion=26.12.2
+--- FAIL: TestWriteMemoExportWithStoredEmptyReactionType (0.51s)
+    memo_export_test.go:276: 
+        	Error Trace:	/tmp/base/server/api/test/memo_export_test.go:145
+        	            				/tmp/base/server/api/test/memo_export_test.go:139
+        	            				/tmp/base/server/api/test/memo_export_test.go:276
+        	Error:      	Received unexpected error:
+        	            	memo emptyreact1: reaction requires reactionType and creator
+        	            	github.com/usememos/memos/core/memoexport.validateMemo.func1
+        	            		/tmp/base/core/memoexport/validate.go:92
+        	            	github.com/usememos/memos/core/memoexport.validateMemo
+        	            		/tmp/base/core/memoexport/validate.go:193
+        	            	github.com/usememos/memos/core/memoexport.(*Writer).WriteMemo
+        	            		/tmp/base/core/memoexport/writer.go:67
+        	            	github.com/usememos/memos/server/api.(*APIService).WriteMemoExport
+        	            		/tmp/base/server/api/user_service_memo_export.go:70
+        	            	github.com/usememos/memos/server/api/test.exportArchiveBytes
+        	            		/tmp/base/server/api/test/memo_export_test.go:145
+        	            	github.com/usememos/memos/server/api/test.exportArchive
+        	            		/tmp/base/server/api/test/memo_export_test.go:139
+        	            	github.com/usememos/memos/server/api/test.TestWriteMemoExportWithStoredEmptyReactionType
+        	            		/tmp/base/server/api/test/memo_export_test.go:276
+        	            	testing.tRunner
+        	            		/opt/mise-data/installs/go/1.27.4/src/testing/testing.go:2195
+        	            	runtime.goexit
+        	            		/opt/mise-data/installs/go/1.27.4/src/runtime/asm_arm64.s:1039
+        	Test:       	TestWriteMemoExportWithStoredEmptyReactionType
+2026/12/28 14:43:21 INFO initializing new database with latest schema file=migration/sqlite/LATEST.sql
+2026/12/28 14:43:21 INFO database initialized successfully schemaVersion=26.12.2
+2026/12/28 14:43:21 INFO initializing new database with latest schema file=migration/sqlite/LATEST.sql
+2026/12/28 14:43:21 INFO database initialized successfully schemaVersion=26.12.2
+--- FAIL: TestUpsertMemoReactionRejectsBlankType (0.04s)
+    reaction_service_test.go:90: 
+        	Error Trace:	/tmp/base/server/api/test/reaction_service_test.go:90
+        	Error:      	Not equal: 
+        	            	expected: 0x3
+        	            	actual  : 0x0
+        	Test:       	TestUpsertMemoReactionRejectsBlankType
+        	Messages:   	reaction type ""
+2026/12/28 14:43:21 INFO initializing new database with latest schema file=migration/sqlite/LATEST.sql
+2026/12/28 14:43:21 INFO database initialized successfully schemaVersion=26.12.2
+--- FAIL: TestUpsertMemoReactionLimitsTypeLength (0.03s)
+    reaction_service_test.go:116: 
+        	Error Trace:	/tmp/base/server/api/test/reaction_service_test.go:116
+        	Error:      	Not equal: 
+        	            	expected: 0x3
+        	            	actual  : 0x0
+        	Test:       	TestUpsertMemoReactionLimitsTypeLength
+2026/12/28 14:43:22 INFO initializing new database with latest schema file=migration/sqlite/LATEST.sql
+2026/12/28 14:43:22 INFO database initialized successfully schemaVersion=26.12.2
+FAIL
+FAIL	github.com/usememos/memos/server/api/test	0.694s
+FAIL
+exit=1

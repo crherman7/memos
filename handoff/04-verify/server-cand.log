@@ -1,0 +1,11 @@
+Memos 26.12.28-dev.1c03345 started successfully!
+Data directory: /tmp/tmp.qTWeHBMQhB
+Database driver: sqlite
+Server running on port 8181
+Access your memos at: http://localhost:8181
+Access mode: private
+time=2026-12-28T14:43:32.755Z level=WARN msg="omitting reaction with empty type from export" memo_uid=kXqAUY8KutVJgq3J7L8D5E reaction_id=1
+time=2026-12-28T14:43:32.934Z level=INFO msg="client error" method=/memos.api.MemoService/UpsertMemoReaction error="invalid_argument: reaction type is required"
+time=2026-12-28T14:43:32.953Z level=WARN msg="omitting reaction with empty type from export" memo_uid=kXqAUY8KutVJgq3J7L8D5E reaction_id=1
+time=2026-12-28T14:43:32.974Z level=INFO msg="server shutting down"
+time=2026-12-28T14:43:32.976Z level=INFO msg="memos stopped properly"

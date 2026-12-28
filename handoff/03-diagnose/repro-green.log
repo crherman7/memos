@@ -1,0 +1,9 @@
+export: 200 PK......s.]..manifest.jsonUT...r2k<.AN.1.E.....hb.2...@a...1..$U.VHU...3te...._..K
+long100k: 400 {"code":3, "message":"reaction type must be at most 256 characters", "details":[]}
+spaces: 400 {"code":3, "message":"reaction type is required", "details":[]}
+export: 200 PK......s.]..manifest.jsonUT...r2k<.AN.1.E.....hb.2...@a...1..$U.VHU...3te...._..K
+omitted: 400 {"code":3, "message":"reaction type is required", "details":[]}
+empty: 400 {"code":3, "message":"reaction type is required", "details":[]}
+export: 200 PK......s.]..manifest.jsonUT...r2k<.AN.1.E.....hb.2...@a...1..$U.VHU...3te...._..K
+export: 200 PK......s.]..manifest.jsonUT...r2k<.AN.1.E.....hb.2...@a...1..$U.VHU...3te...._..K
+exit=0

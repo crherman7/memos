@@ -1,0 +1,19 @@
+ok  	github.com/usememos/memos/server	2.621s
+ok  	github.com/usememos/memos/server/api	17.738s
+ok  	github.com/usememos/memos/server/api/test	116.137s
+ok  	github.com/usememos/memos/server/auth	3.112s
+ok  	github.com/usememos/memos/server/fileserver	12.706s
+ok  	github.com/usememos/memos/server/frontend	2.108s
+ok  	github.com/usememos/memos/server/mcp	16.880s
+ok  	github.com/usememos/memos/server/test	51.201s
+ok  	github.com/usememos/memos/core/access	1.094s
+ok  	github.com/usememos/memos/core/configuration	13.639s
+ok  	github.com/usememos/memos/core/identityprovider	1.171s
+ok  	github.com/usememos/memos/core/instancesetting	1.105s
+ok  	github.com/usememos/memos/core/memoembedding	2.972s
+ok  	github.com/usememos/memos/core/memoexport	5.635s
+ok  	github.com/usememos/memos/core/memopayload	5.853s
+ok  	github.com/usememos/memos/core/notification	1.539s
+ok  	github.com/usememos/memos/core/usagelimit	1.055s
+ok  	github.com/usememos/memos/core/user	1.141s
+exit=0

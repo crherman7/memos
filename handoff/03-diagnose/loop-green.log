@@ -1,0 +1,13 @@
+=== RUN   TestWriteMemoExportWithStoredEmptyReactionType
+2026/12/28 14:28:15 WARN omitting reaction with empty type from export memo_uid=emptyreact1 reaction_id=1
+--- PASS: TestWriteMemoExportWithStoredEmptyReactionType (0.14s)
+=== RUN   TestUpsertMemoReactionRequiresReaction
+--- PASS: TestUpsertMemoReactionRequiresReaction (0.06s)
+=== RUN   TestUpsertMemoReactionRejectsBlankType
+--- PASS: TestUpsertMemoReactionRejectsBlankType (0.07s)
+=== RUN   TestUpsertMemoReactionLimitsTypeLength
+--- PASS: TestUpsertMemoReactionLimitsTypeLength (0.07s)
+=== RUN   TestUpsertMemoReactionRevalidatesSpaceParticipation
+--- PASS: TestUpsertMemoReactionRevalidatesSpaceParticipation (0.05s)
+PASS
+ok  	github.com/usememos/memos/server/api/test	0.424s

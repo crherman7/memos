@@ -1,0 +1,10 @@
+export: 200 PK......s.]..manifest.jsonUT...r2k<..N.1.E.|.];..}Py..@a...1..$U.VHU....V.l.s....D
+long100k: 200 {"name":"memos/BR23mkqudeD2gmJpzniCB7/reactions/1", "creator":"users/admin", "reactionType":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+spaces: 200 {"name":"memos/BR23mkqudeD2gmJpzniCB7/reactions/2", "creator":"users/admin", "reactionType":"   ", "createTime":"2026-12-28T14:28:33Z"}
+export: 200 PK......s.]..manifest.jsonUT...r2k<..N.1.E.|.];..}Py..@a...1..$U.VHU....V.l.s....D
+omitted: 200 {"name":"memos/BR23mkqudeD2gmJpzniCB7/reactions/3", "creator":"users/admin", "reactionType":"", "createTime":"2026-12-28T14:28:33Z"}
+empty: 200 {"name":"memos/BR23mkqudeD2gmJpzniCB7/reactions/3", "creator":"users/admin", "reactionType":"", "createTime":"2026-12-28T14:28:33Z"}
+export: 500 {"message":"failed to export memos"}.
+delete: 200
+export: 200 PK......s.]..manifest.jsonUT...r2k<..N.1.E.|.];..}Py..@a...1..$U.VHU....V.l.s....D
+exit=1

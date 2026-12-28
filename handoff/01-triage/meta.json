@@ -1,0 +1,9 @@
+{
+  "stage": "triage",
+  "worker": "triage",
+  "status": "passed",
+  "model": "sonnet",
+  "startedAt": "2026-12-28T14:13:18.817Z",
+  "finishedAt": "2026-12-28T14:20:54.567Z",
+  "handoffWrittenBy": "stage"
+}

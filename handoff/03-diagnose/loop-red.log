@@ -1,0 +1,17 @@
+2026/12/28 14:27:34 INFO initializing new database with latest schema file=migration/sqlite/LATEST.sql
+2026/12/28 14:27:34 INFO database initialized successfully schemaVersion=26.12.2
+2026/12/28 14:27:34 INFO initializing new database with latest schema file=migration/sqlite/LATEST.sql
+2026/12/28 14:27:34 INFO database initialized successfully schemaVersion=26.12.2
+--- FAIL: TestUpsertMemoReactionRejectsBlankType (0.04s)
+    reaction_service_test.go:90: 
+        	Error Trace:	/home/agent/workspace/server/api/test/reaction_service_test.go:90
+        	Error:      	Not equal: 
+        	            	expected: 0x3
+        	            	actual  : 0x0
+        	Test:       	TestUpsertMemoReactionRejectsBlankType
+        	Messages:   	reaction type ""
+2026/12/28 14:27:34 INFO initializing new database with latest schema file=migration/sqlite/LATEST.sql
+2026/12/28 14:27:34 INFO database initialized successfully schemaVersion=26.12.2
+FAIL
+FAIL	github.com/usememos/memos/server/api/test	0.161s
+FAIL

@@ -1,0 +1,9 @@
+{
+  "stage": "verify",
+  "worker": "verifier",
+  "status": "passed",
+  "model": "sonnet",
+  "startedAt": "2026-12-28T14:35:22.126Z",
+  "finishedAt": "2026-12-28T14:44:13.399Z",
+  "handoffWrittenBy": "stage"
+}

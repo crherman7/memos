@@ -1,0 +1,12 @@
+time=2026-12-28T14:28:34.031Z level=INFO msg="initializing new database with latest schema" file=migration/sqlite/LATEST.sql
+time=2026-12-28T14:28:34.042Z level=INFO msg="database initialized successfully" schemaVersion=26.12.2
+Memos 26.12.22-dev.ee75245 started successfully!
+Data directory: /tmp/tmp.i8GmUB6n8V
+Database driver: sqlite
+Server running on port 8081
+Access your memos at: http://localhost:8081
+Access mode: private
+time=2026-12-28T14:28:34.076Z level=INFO msg="rebuilding memo payloads" fromVersion=0 toVersion=3
+time=2026-12-28T14:28:34.077Z level=INFO msg="rebuilt memo payloads" refreshed=0 skipped=0 failed=0
+time=2026-12-28T14:28:38.226Z level=INFO msg="server shutting down"
+time=2026-12-28T14:28:38.232Z level=INFO msg="memos stopped properly"

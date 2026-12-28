@@ -1,0 +1,34 @@
+== base
+base-empty-by-other: 200 {"name":"memos/2Wqz36ZCyQ89hPFvezVyoM/reactions/1", "creator":"users/other", "reactionType":"", "createTime":"2026-12-28T14:57:51Z"}
+base-thumbs: 200 {"name":"memos/2Wqz36ZCyQ89hPFvezVyoM/reactions/2", "creator":"users/other", "reactionType":"👍", "createTime":"2026-12-28T14:57:51Z"}
+export(base): 500
+== candidate, same data
+export(upgraded): 200
+manifest.json {"format":"memos-export","formatVersion":"1.0","generator":{"name":"memos","version":"26.12.28-dev.9f0b618"},"exportTime":"2026-12-28T14:57:52Z","scope":{"kind":"USER","user":{"username":"admin"}},"counts":{"memos":1,"attachments":0}}
+
+memos/2Wqz36ZCyQ89hPFvezVyoM.json {"uid":"2Wqz36ZCyQ89hPFvezVyoM","creator":"admin","createTime":"2026-12-28T14:57:51Z","updateTime":"2026-12-28T14:57:51Z","state":"NORMAL","visibility":"PUBLIC","pinned":false,"contentPath":"memos/2Wqz36ZCyQ89hPFvezVyoM.md","reactions":[{"reactionType":"👍","creator":"other","createTime":"2026-12-28T14:57:51Z"}]}
+
+memos/2Wqz36ZCyQ89hPFvezVyoM.md hi
+rows: 200 ["","👍"]
+omitted: 400 {"code":3, "message":"reaction type is required", "details":[]}
+empty: 400 {"code":3, "message":"reaction type is required", "details":[]}
+spaces: 400 {"code":3, "message":"reaction type is required", "details":[]}
+len256: 200 {"name":"memos/2Wqz36ZCyQ89hPFvezVyoM/reactions/3", "creator":"users/admin", "
+len257: 400 {"code":3, "message":"reaction type must be at most 256 characters", "details"
+len100000: 400 {"code":3, "message":"reaction type must be at most 256 characters", "detai
+flag: 200 {"name":"memos/2Wqz36ZCyQ89hPFvezVyoM/reactions/4", "creator":"users/admin", "reactionType":"🇯🇵", "createTime":"2026-12-28T14:57:52Z"}
+nul: 200 {"name":"memos/2Wqz36ZCyQ89hPFvezVyoM/reactions/5", "creator":"users/admin", "reactionType":"\u0000", "createTime":"2026-12-28T14:57:52Z"}
+zwsp: 200 {"name":"memos/2Wqz36ZCyQ89hPFvezVyoM/reactions/6", "creator":"users/admin", "reactionType":"​", "createTime":"2026-12-28T14:57:52Z"}
+unauth-empty: 401
+connect-empty: 400 {"code":"invalid_argument","message":"reaction type is required"}
+mcp-empty: 200 {"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"400 Bad Request: reaction type is required"}],"isError":true}}
+rows: 200 ["","👍","éééééééééééé","🇯🇵","\u0000","​"]
+export(final): 200
+manifest.json {"format":"memos-export","formatVersion":"1.0","generator":{"name":"memos","version":"26.12.28-dev.9f0b618"},"exportTime":"2026-12-28T14:57:52Z","scope":{"kind":"USER","user":{"username":"admin"}},"counts":{"memos":1,"attachments":0}}
+
+memos/2Wqz36ZCyQ89hPFvezVyoM.json {"uid":"2Wqz36ZCyQ89hPFvezVyoM","creator":"admin","createTime":"2026-12-28T14:57:51Z","updateTime":"2026-12-28T14:57:51Z","state":"NORMAL","visibility":"PUBLIC","pinned":false,"contentPath":"memos/2Wqz36ZCyQ89hPFvezVyoM.md","reactions":[{"reactionType":"👍","creator":"other","createTime":"2026-12-28T14:57:51Z"},{"reactionType":"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé","creator":"admin","createTime":"2026-12-28T14:57:52Z"},{"reactionType":"🇯🇵","creator":"admin","createTime":"2026-12-28T14:57:52Z"},{"reactionType":"\u0000","creator":"admin","createTime":"2026-12-28T14:57:52Z"},{"reactionType":"​","creator":"admin","createTime":"2026-12-28T14:57:52Z"}]}
+
+memos/2Wqz36ZCyQ89hPFvezVyoM.md hi
+/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6856/repo/.factory-output/32abbca8-7386-4d75-affc-aa15efdc80b4/handoff/07-verify/server-base.log:time=2026-12-28T14:57:51.654Z level=ERROR msg="HTTP ha
+/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6856/repo/.factory-output/32abbca8-7386-4d75-affc-aa15efdc80b4/handoff/07-verify/server-cand.log:time=2026-12-28T14:57:52.206Z level=WARN msg="omitting
+/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6856/repo/.factory-output/32abbca8-7386-4d75-affc-aa15efdc80b4/handoff/07-verify/server-cand.log:time=2026-12-28T14:57:52.449Z level=WARN msg="omitting

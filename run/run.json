@@ -1,0 +1,1783 @@
+┌   triage 
+│
+◇  Sandcastle Run ───────────────────────╮
+│                                        │
+│  Agent: triage                         │
+│  Sandbox: docker                       │
+│  Max iterations: 1                     │
+│  Branch: factory-triage-1798467198824  │
+│                                        │
+├────────────────────────────────────────╯
+│
+●  [triage] Iteration 1/1
+│
+◇  Setting up sandbox
+│
+[2K[1A[2K[1A[2K[G[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G│
+◆  Setting up sandbox
+│
+│  mkdir -p '/home/agent/.claude' '/home/agent/.claude/skills' && chown 501:20 '/home/agent/.claude' '/home/agent/.claude/skills'
+│  git config --global --add safe.directory '*' && go mod download && export COREPACK_ENABLE_DOWNLOAD_PROMPT=0 && corepack enable --install-directory /opt/mise-data/shims && cd web && pnpm install --frozen-lockfile
+│
+◆  [triage] Agent started
+│
+◇  Bash(cd /home/agent/workspace; cat server/api/reaction_service.go; cat core/memoexport/validate.go | sed -n 150,240p; ls docs docs/* GLOSSARY.md 2>/dev/null; git log --oneline -1; rg -n "ReactionType|reaction_type|reactionType" --glob '!proto/gen/**' --glob '!web/src/types/**' --glob '!web/src/locales/**' . | head -80)
+│
+◇  Bash(cd /home/agent/workspace; rg -n "Reaction" proto/api/memo_service.proto; rg -n -B3 -A12 "message Reaction |message UpsertMemoReactionRequest" proto/api/memo_service.proto; cat store/reaction.go; rg -n "Reaction" store/db/sqlite/reaction.go store/db/mysql/reaction.go | head -30; cat store/db/sqlite/reaction.go | sed -n 1,80p; rg -n "Reaction|reaction" server/mcp/*.go core/notification server/api/memo_service*.go | rg -iv _test | head -40)
+│
+◇  Bash(cd /home/agent/workspace; rg -n "len\(.*\) > |MaxLength|maxLength|utf8.RuneCount|TrimSpace\(.*\) == \"\"" server/api/*.go | head -50; rg -n "reaction|Reaction" docs/design/memos-export-format.md server/api/test/*export* core/memoexport/*.go | head -40; ls server/api/test | rg -i "reaction|export"; rg -n "reaction" web/src/components/MemoReaction* web/src/components -il | head; rg -n "reactions" core/usagelimit core/instancesetting | head)
+│
+◇  Bash(cd /home/agent/workspace; cat server/api/test/reaction_service_test.go | sed -n 1,80p; rg -n "eaction" core/instancesetting proto/api/instance_service.proto proto/store/instance_setting.proto server/api/instance_service_validation.go server/api/user_service*memo*.go server/api/memo_export*.go; rg -n "Reaction" server/api server/fileserver core --glob '*export*'; rg -n -A25 "func ExtractMemoReactionID" server/api/resource_name.go; rg -n -A25 "MemoRelatedSetting\b|reactions" web/src/components/MemoReactionListView/ReactionSelector.tsx | head -50)
+│
+◇  Bash(cd /home/agent/workspace; D=/tmp/triage-data; mkdir -p $D; go build -buildvcs=true -o /tmp/memos-bin ./cmd/memos && (/tmp/memos-bin --port 8081 --data $D > /tmp/memos.log 2>&1 &) ; sleep 6; tail -5 /tmp/memos.log; git status --short)
+│
+◇  Bash(mkdir -p /tmp/triage && cd /tmp/triage
+│  OUT=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6856/repo/.factory-output/32abbca8-7386-4d75-affc-aa15efdc80b4/handoff/01-triage
+│  cat > repro.sh <<'EOF'
+│  #!/usr/bin/env bash
+│  # Red-capable: exits 1 while an empty reaction type is accepted / breaks export. Needs a FRESH server at $B.
+│  B=${B:-http://127.0.0.1:8081}; J='Content-Type: application/json'
+│  PW=$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')
+│  curl -s -o /dev/null -X POST $B/api/users -H "$J" -d "{\"username\":\"admin\",\"password\":\"$PW\"}"
+│  T=$(curl -s -X POST $B/api/auth/signin -H "$J" -d "{\"passwordCredentials\":{\"username\":\"admin\",\"password\":\"$PW\"}}" | jq -r .accessToken)
+│  A="Authorization: Bearer $T"
+│  M=$(curl -s -X POST $B/api/memos -H "$J" -H "$A" -d '{"content":"hi"}' | jq -r .name)
+│  exp(){ echo "export: $(curl -s -o exp.out -w '%{http_code}' -H "$A" $B/file/users/admin/export) $(head -c 100 exp.out | tr -d '\0' | tr -c '[:print:]' .)"; }
+│  react(){ code=$(curl -s -o r.out -w '%{http_code}' -X POST $B/api/$M/reactions -H "$J" -H "$A" --data-binary @-); echo "$1: $code $(head -c 200 r.out)"; }
+│  exp
+│  python3 -I -c 'import json;print(json.dumps({"reaction":{"reactionType":"a"*100000}}))' | react long100k
+│  echo '{"reaction":{"reactionType":"   "}}' | react spaces
+│  exp
+│  echo '{"reaction":{}}' | react omitted
+│  echo '{"reaction":{"reactionType":""}}' | react empty
+│  E=$code; N=$(jq -r .name r.out); exp
+│  [ -n "$N" ] && echo "delete: $(curl -s -o /dev/null -w '%{http_code}' -X DELETE -H "$A" $B/api/$N)"; exp
+│  [ "$E" = 400 ]
+│  EOF
+│  bash repro.sh > repro.log 2>&1; echo "exit=$?" >> repro.log; cat repro.log; grep -i "export" /tmp/memos.log | tail -5; cp repro.sh repro.log $OUT/; grep -i export /tmp/memos.log > $OUT/server-export.log; pkill -f /tmp/memos-bin)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 150,300p server/api/user_service_memo_export.go; rg -n "func validateMemoLocation|func.*[Ll]ocation\b|func.*Location\(" -A20 server/api/memo_service*.go | head -60; rg -n "reactions" web/src/components/MemoReactionListView/ReactionSelector.tsx web/src/contexts/InstanceContext.tsx; rg -n "reactions" proto/api/instance_service.proto; rg -n "UpsertMemoReaction" server/api/ratelimit*.go server/api/acl_config.go web/src; git worktree list; git status --short)
+│
+│  Reproduced on a fresh server: an empty or omitted `reactionType` returns 200 and the export then returns 500. I'm checking the reaction picker and existing-data details before writing the brief.
+│
+◇  Bash(cd /home/agent/workspace; cat web/src/components/MemoReactionListView/ReactionSelector.tsx | sed -n 1,90p; rg -n "reactions" web/src/contexts proto/store/instance_setting.proto web/src/components/MemoReactionListView/hooks.ts; rg -n -i "reaction" proto/api/*.proto | rg -v memo_service; sed -n 180,200p docs/design/memos-export-format.md; rg -n -i "invalid|omit|skip" docs/design/memos-export-format.md | head -20; sed -n 120,135p store/migration/sqlite/LATEST.sql)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 300,345p docs/design/memos-export-format.md; sed -n 90,100p server/api/memo_service_converter.go; rg -n "AttachmentMediaType" -B8 -A12 core/memoexport/validate.go core/memoexport/format.go core/memoexport/writer.go | head -40; git status --short)
+│
+◇  Bash(cd /home/agent/workspace; git log ee752457a --oneline -i --grep='reaction' | head; echo ---; git log ee752457a --oneline -i --grep='export' | head -15; echo ---; rg -n "UpsertReaction\(" --glob '!*_test.go' . ; git status --short)
+│
+◇  Bash(OUT=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6856/repo/.factory-output/32abbca8-7386-4d75-affc-aa15efdc80b4/handoff/01-triage
+│  cat > /tmp/triage/summary.txt <<'EOF'
+│  bug / ready-for-agent; no spec needed; small (handler check plus tests, possibly a few lines in export). Reproduced on base ee752457a with a live server (SQLite): POST .../reactions with reactionType "" or omitted returns 200, then GET /file/users/admin/export returns 500 (log: "reaction requires reactionType and creator"); deleting the reaction restores 200. Cause: server/api/reaction_service.go:84-88 stores the type unvalidated; core/memoexport/validate.go:191-194 rejects an empty one. Correction to the issue: spaces-only and 100,000-character types are also accepted (200) but do NOT break export on SQLite; only empty does. Goal: reject empty (and, per the issue, whitespace-only) with InvalidArgument. Open for grill: (1) already-stored empty rows, which would keep export at 500 — sibling fixes for location and media type tolerate bad stored data at export; (2) whether to cap length, and at what value (MySQL column is VARCHAR(256)); (3) exact definition of blank; (4) whether to restrict to an emoji/allowed set. No proto, schema or auth change needed. No tracker access, so existing work was searched only in the repo.
+│  EOF
+│  S=$(cat /tmp/triage/summary.txt); echo ${#S}
+│  cat > $OUT/handoff.md <<EOF
+│  # triage handoff
+│  Status: passed: bug reproduced; classified bug / ready-for-agent
+│
+│  ## Summary
+│  $S
+│
+│  ## Intent
+│  Stop the reaction API from accepting an empty reaction type, so that one reaction can no longer make a user's whole memo export fail. The requirement is the issue's expected behaviour: "The reaction call is rejected with a 4xx error (empty type) ... so the export keeps working."
+│
+│  ## Decisions
+│  | decision | source | how to reverse | cost to reverse |
+│  |---|---|---|---|
+│  | Category \`bug\` | live reproduction (repro.log); \`docs/design/memo-export/1.0/memo.schema.json:76\` has \`minLength: 1\` | relabel | low |
+│  | State \`ready-for-agent\`; no spec | one handler, existing error convention (\`reaction_service.go:61\` InvalidArgument); no proto/schema/auth change | reclassify | low |
+│
+│  No prior stage handoffs exist. Rejected: \`ready-for-human\` (nothing here is work an agent must not do).
+│
+│  ## Constraints
+│  - Error is \`status.Error(codes.InvalidArgument, ...)\` (HTTP 400), as at \`server/api/reaction_service.go:60-61\`.
+│  - No \`.proto\`, migration or generated-file change.
+│  - The archive reader/validator stays strict: \`docs/design/memos-export-format.md:335-336\` says "Archive readers still reject invalid media types" for the sibling case, and the published schema requires \`minLength: 1\`.
+│  - Accepted types are not emoji-only today: store tests use values such as "heart" and "thumbs-up" (\`store/test/user_delete_test.go\`).
+│  - Export design doc is "frozen body + amendments": any export behaviour change goes under \`## Amendments\` (AGENTS.md).
+│
+│  ## Files
+│  Read only; none modified.
+│  - \`server/api/reaction_service.go:48-108\` upsert handler (the only non-test caller of Store.UpsertReaction)
+│  - \`server/api/reaction_service.go:~110-165\` delete: creator or instance admin only
+│  - \`core/memoexport/validate.go:76-83,191-194\` media-type fallback; reaction check
+│  - \`server/api/user_service_memo_export.go:133-143,205-215\` reactions loaded (all users') and written to records
+│  - \`server/api/user_service_memo_export.go\` buildMemoExportRecord: invalid location omitted with slog.Warn
+│  - \`store/reaction.go:46-58\`; \`store/db/{sqlite,mysql,postgres}/reaction.go\`
+│  - \`store/migration/mysql/LATEST.sql:129\` VARCHAR(256); sqlite/postgres TEXT
+│  - \`server/api/test/reaction_service_test.go\` existing black-box tests
+│  - \`docs/design/memos-export-format.md:190,328-341\`
+│
+│  ## Evidence
+│  - \`go build -buildvcs=true -o /tmp/memos-bin ./cmd/memos\`, run on :8081 with fresh data, then \`bash repro.sh\`: exit=1 (red). Script and output: \`repro.sh\`, \`repro.log\`; server error with stack: \`server-export.log\`. Server stopped afterwards.
+│  - Results: baseline export 200; 100k-char type 200; spaces 200; export still 200; omitted 200; "" 200 (same reaction id, upsert); export 500 "failed to export memos"; DELETE 200; export 200.
+│  - \`git log ee752457a --grep=export\`: related earlier fixes 989f9ebce (#6781, invalid locations), 67159e87a (#6721, media types). \`--grep=reaction\`: no validation fix. \`rg reactionType|reaction_type\` found no existing type validation. Tracker not searched (no access, and the factory rules forbid searching GitHub for this issue).
+│  - \`git status --short\`: clean.
+│
+│  ## Open questions
+│  See Stage output. UNVERIFIED: MySQL/PostgreSQL behaviour (no TestContainers); the effect of a 100k type on MySQL (presumably a column-length error or truncation, depending on SQL mode).
+│
+│  ## Failed attempts
+│  None.
+│
+│  ## Next stage must
+│  Settle the open questions below and start the run's decision log. The implementer should turn \`repro.sh\`'s empty-type case into a red test in \`server/api/test/reaction_service_test.go\`.
+│
+│  ## Stage output
+│  > *This was generated by AI during triage.*
+│
+│  **Category:** bug. **State:** ready-for-agent. **Complexity:** small. **Spec needed:** no.
+│
+│  **Reproduction** (fresh server on :8081): \`bash repro.sh\` (in this directory) exits 1 while the bug is present, 0 once an empty type returns 400. Manual: create a memo; \`POST /api/memos/{id}/reactions {"reaction":{"reactionType":""}}\` returns 200; \`GET /file/users/{username}/export\` as admin returns 500; log: \`memo <uid>: reaction requires reactionType and creator\`.
+│
+│  **Affected code:** \`server/api/reaction_service.go:84-89\` (no validation); \`core/memoexport/validate.go:191-194\` (rejects empty); \`server/api/user_service_memo_export.go:205-215\` (writes stored value unchanged).
+│
+│  **Where the issue differs from what was observed:** spaces-only and 100,000-character types are accepted but did not break export. They are input hygiene, not part of the 500.
+│
+│  **Brief**
+│  Goal: a reaction with no type is refused, and export keeps working.
+│
+│  Acceptance criteria:
+│  1. Upsert with an empty or omitted \`reactionType\` fails with InvalidArgument (400) and stores nothing.
+│  2. Whitespace-only is refused the same way (the issue's suggestion; see Q3).
+│  3. Emoji (including multi-code-point ones such as flags and skin tones) and existing short text types are still accepted.
+│  4. After a refused call, the user's export returns 200.
+│  5. Subject to Q1 and Q2: stored empty rows and over-long types are handled as the grill decides.
+│
+│  Test seams: \`server/api/test/reaction_service_test.go\` (service upsert); \`server/api/test/memo_export_test.go\` (export succeeds, including with a bad row inserted through \`ts.Store.UpsertReaction\`, which bypasses the handler).
+│
+│  Out of scope: proto/schema changes, a data migration, importing reactions, web picker changes, loosening the archive reader.
+│
+│  **Open questions for the grill**
+│  - **Q1. Should export tolerate reactions already stored with an empty type?** Why: a handler check alone leaves affected instances at 500, so this decides whether the export path changes too. Only the reaction's creator or an instance admin can delete it, so a memo owner who is not an admin cannot remove another user's. Look: location omission in \`user_service_memo_export.go\` buildMemoExportRecord; \`AttachmentMediaType\` at \`validate.go:76-83\`; amendment \`memos-export-format.md:328-336\`; commits 989f9ebce, 67159e87a.
+│  - **Q2. Cap the length, and at what value and unit (bytes or runes)?** Why: adds a second rejection and tightens a public endpoint (the issue says "optionally"). Look: MySQL \`VARCHAR(256)\` (\`mysql/LATEST.sql:129\`); \`ai_service_tags.go:77\` (tags limited to 256 bytes); emoji lengths in \`web/src/lib/emoji\`.
+│  - **Q3. What counts as blank, and are accepted values stored untrimmed?** Why: decides the predicate (\`strings.TrimSpace\` also leaves zero-width characters through, which the export accepts). Look: \`strings.TrimSpace(..) == ""\` convention at \`server/api/user_service.go:43\`, \`resource_name.go:194\`.
+│  - **Q4. Restrict types to emoji or a configured set?** Why: would replace the blank check with an allowlist. Look: proto comments on \`Reaction.reaction_type\` (\`proto/api/memo_service.proto:572-600\`); text types used in \`store/test/\`; the issue asks only for empty and optional length.
+│  EOF
+│  git -C /home/agent/workspace status --short)
+│
+│  <result>{"status":"passed","summary":"bug / ready-for-agent; no spec needed; small (handler check plus tests, possibly a few lines in export). Reproduced on base ee752457a with a live server (SQLite): POST .../reactions with reactionType \"\" or omitted returns 200, then GET /file/users/admin/export returns 500 (log: \"reaction requires reactionType and creator\"); deleting the reaction restores 200. Cause: server/api/reaction_service.go:84-88 stores the type unvalidated; core/memoexport/validate.go:191-194 rejects an empty one. Correction to the issue: spaces-only and 100,000-character types are also accepted (200) but do NOT break export on SQLite; only empty does. Goal: reject empty (and, per the issue, whitespace-only) with InvalidArgument. Open for grill: (1) already-stored empty rows, which would keep export at 500 — sibling fixes for location and media type tolerate bad stored data at export; (2) whether to cap length, and at what value (MySQL column is VARCHAR(256)); (3) exact definition of blank; (4) whether to restrict to an emoji/allowed set. No proto, schema or auth change needed. No tracker access, so existing work was searched only in the repo.","findings":[]}</result>
+│
+●  [triage] Agent stopped
+│
+●  [triage] Capturing session
+│
+◇  Collecting commits
+│
+[2K[1A[2K[1A[2K[1A[2K[G│
+◆  Collecting commits
+│
+◆  [triage] Agent signaled completion after 1 iteration(s).
+│
+◆  Run complete: agent finished after 1 iteration(s).
+│
+│  Context window: 78k
+┌   griller 
+│
+◇  Sandcastle Run ──────────────────────╮
+│                                       │
+│  Agent: griller                       │
+│  Sandbox: docker                      │
+│  Max iterations: 1                    │
+│  Branch: factory-grill-1798467655923  │
+│                                       │
+├───────────────────────────────────────╯
+│
+●  [griller] Iteration 1/1
+│
+◇  Setting up sandbox
+│
+[2K[1A[2K[1A[2K[G[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G│
+◆  Setting up sandbox
+│
+│  mkdir -p '/home/agent/.claude' '/home/agent/.claude/skills' && chown 501:20 '/home/agent/.claude' '/home/agent/.claude/skills'
+│  git config --global --add safe.directory '*' && go mod download && export COREPACK_ENABLE_DOWNLOAD_PROMPT=0 && corepack enable --install-directory /opt/mise-data/shims && cd web && pnpm install --frozen-lockfile
+│
+◆  [griller] Agent started
+│
+◇  Bash(D=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6856/repo/.factory-output/32abbca8-7386-4d75-affc-aa15efdc80b4/handoff; ls $D $D/01-triage $D/02-grill; git status --short; git log -1 --format='%H %s'; cat server/api/reaction_service.go; cat core/memoexport/validate.go | sed -n 60,215p)
+│
+│  Triage left four open questions, and two more come out of my walk of the decision tree. I'll send each to a fresh answerer that gets only the question and the sources.
+│
+◇  Agent(Grill Q1: stored empty rows)
+│
+◇  Bash(cd /home/agent/workspace; cat server/api/user_service_memo_export.go; ls core/memoexport docs/design docs/design/memo-export; cat docs/design/memos-export-format.md; grep -rniE "reaction" core/memoexport server/api/reaction_service.go server/api/user_service_memo_export.go store/reaction.go)
+│
+◇  Bash(cd /home/agent/workspace; cat server/api/user_service_memo_export.go | sed -n 60,400p)
+│
+◇  Agent(Grill Q2: length limit)
+│
+◇  Bash(cd /home/agent/workspace; cat docs/design/memos-export-format.md; ls core/memoexport docs/design docs/design/memo-export)
+│
+◇  Bash(cd /home/agent/workspace; cat server/api/reaction_service.go; cat store/reaction.go; grep -rniE "reaction" core/memoexport server/fileserver store/db/sqlite/reaction.go; grep -rn "DeleteReaction\b\|DeleteReaction(" --include=*.go --exclude-dir=gen . )
+│
+◇  Bash(cd /home/agent/workspace; grep -rniE "reaction_?type|reactiontype" --include=*.go --include=*.sql --include=*.proto --include=*.json --include=*.md --include=*.ts --include=*.tsx . 2>/dev/null | grep -vE "node_modules|\.factory-output|proto/gen|types/proto|/dist/" )
+│
+◇  Agent(Grill Q3: definition of blank)
+│
+◇  Bash(cd /home/agent/workspace; cat core/memoexport/validate.go; grep -n "func (w \*Writer) WriteMemo" -A40 core/memoexport/*.go)
+│
+◇  Bash(cd /home/agent/workspace; grep -rnE "too long|exceeds|maximum|max[A-Z][A-Za-z]*(Length|Len|Bytes|Size|Runes|Chars)|RuneCountInString|len\([^)]*\) > " server core store internal markdown --include=*.go | grep -v _test; grep -rniE "sql_mode|charset|collation|utf8" store cmd internal/testutil scripts --include=*.go --include=*.sql --include=*.yaml | grep -v "_test.go" | head -60)
+│
+◇  Bash(cat core/memoexport/validate.go; cat docs/design/memo-export/1.0/memo.schema.json; cat store/reaction.go; grep -rniE "reaction" --include=*.go server core store proto/api markdown filter internal | grep -v _test | grep -v "proto/gen"; ls server/api)
+│
+◇  Bash(cd /home/agent/workspace; cat store/db/sqlite/reaction.go | sed -n 125,300p; grep -rn -iE "reaction" server/api/memo_import* server/api/*import* server/api/test/memo_export_test.go store/db/sqlite/memo.go store/db/sqlite/user.go store/memo.go store/user.go | head -60; grep -rn "slog.Warn\|skip\|omit" server/api/user_service_memo_export.go; grep -rn -i reaction web/src/components/ReactionSelector* web/src/components/MemoReaction* 2>/dev/null | grep -i delete; git log --oneline -8 -- server/api/user_service_memo_export.go; grep -rn "reaction" store/migration/sqlite/LATEST.sql -A6)
+│
+◇  Agent(Grill Q4: allowed reaction set)
+│
+◇  Bash(grep -rnE "TrimSpace" --include=*.go server core store | grep -v _test; grep -rniE "reaction" server/api/test docs/design proto/api web/src/components/*Reaction* | head -80)
+│
+◇  Bash(cd /home/agent/workspace; cat server/api/reaction_service.go; sed -n 588,660p proto/api/memo_service.proto; cat store/db/mysql/reaction.go | sed -n 25,55p; sed -n 120,135p store/migration/mysql/LATEST.sql; grep -rn reaction store/migration | grep -v LATEST)
+│
+◇  Bash(sed -n 40,300p core/memoexport/validate.go)
+│
+◇  Bash(cd /home/agent/workspace; grep -rniE "reaction" proto/api/instance_service.proto proto/store core/instancesetting web/src --include=* -r | grep -v types/proto | grep -v locales | head -80; sed -n 180,200p core/memoexport/validate.go; sed -n 65,85p docs/design/memo-export/1.0/memo.schema.json; grep -n -iE "reaction" docs/design/memos-export-format.md)
+│
+◇  Bash(cd /home/agent/workspace; grep -rniI "reaction" --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=.factory-output --exclude-dir=dist --exclude-dir=locales --exclude-dir=gen --exclude-dir=types . | cut -c1-200 | head -300; ls core/instancesetting server/api server/api/test store/test docs docs/design)
+│
+◇  Bash(cat store/reaction.go; grep -rn -i reaction docs/design; grep -rniE "reaction" --include=*.go --include=*.proto --include=*.sql server core store proto/api proto/store markdown filter internal | grep -vE "_test|^proto/gen|/migration/[0-9]" )
+│
+◇  Agent(Grill Q5: write paths and placement)
+│
+◇  Bash(cd /home/agent/workspace; ls store/test/ | head -80; grep -rnE "sql_mode|mysql:|mariadb:|postgres:[0-9]|--character-set|multiStatements|ParseDSN" store internal cmd --include=*.go; cat store/db/mysql/mysql.go | sed -n 1,90p; grep -rn -iE "charset|collat" store/migration/mysql/LATEST.sql)
+│
+◇  Bash(cd /home/agent/workspace; grep -rniI "reaction" proto/api/*.proto proto/store/*.proto server core store filter markdown provider internal --include=* --exclude-dir=dist | grep -v _test | grep -v "^server/frontend" | cut -c1-200)
+│
+◇  Bash(cd /home/agent/workspace; git show --stat --format='%h %s%n%b' 989f9ebce 67159e87a; cat docs/design/memo-export/1.0/memo.schema.json | grep -n -B3 -A20 '"reaction'; cat store/db/sqlite/reaction_policy.go 2>/dev/null; grep -rn "ReactionWritePolicy\|validateSQLiteReactionDeletePolicy" store/db/sqlite; grep -rn -i "invalid.*export\|Invalid.*Export" server/api/test core/memoexport/*_test.go)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 25,80p server/api/api.go; sed -n 20,110p server/api/ai_service_tags.go; sed -n 10,40p store/custom_icon.go; sed -n 440,600p server/api/user_service_memo_import.go | grep -n -i -B2 -A8 reaction; grep -rn -i reaction server/api/user_service_memo_import*.go core/memoexport/*.go server/mcp/*.go | grep -v _test)
+│
+◇  Bash(cd /home/agent/workspace; grep -rniE "reaction" --include=*.go --include=*.sql --include=*.proto --include=*.yaml . 2>/dev/null | grep -vE "^./(proto/gen|web/node_modules|\.factory-output)" | grep -v "_test.go" )
+│
+◇  Bash(grep -rn -i reaction docs/design; grep -rniE "reactiontype|reaction_type|UpsertMemoReaction" --include=*.go --include=*.proto --include=*.sql --include=*.ts --include=*.tsx server core store proto/api proto/store web/src markdown filter internal web/tests 2>/dev/null | grep -vE "_test\.go|^proto/gen|types/proto|/migration/[0-9]")
+│
+◇  Bash(cd /home/agent/workspace; grep -rniI "reaction" web/src --exclude-dir=locales --exclude-dir=proto | cut -c1-200; grep -rniI "reaction" server/api/test store/test server/mcp/*_test.go web/tests | cut -c1-170 | head -90)
+│
+◇  Bash(cd /home/agent/workspace; cat server/api/reaction_service.go store/reaction.go store/db/*/reaction.go; ls server/api server/mcp core core/* proto/api/v1; ls server/api/test | grep -i react)
+│
+◇  Bash(cd /home/agent/workspace; grep -rniIl "reaction" docs *.md proto web/*.md; grep -niI "reaction\|MEMO_RELATED" proto/api/CHANGELOG.md docs -r | cut -c1-300)
+│
+◇  Bash(cd /home/agent/workspace; grep -rn "deleteMemoReaction\|reactionType" web/src --include=*.ts* | grep -v types/proto; grep -rn "DELETE FROM .\?reaction\|reaction WHERE" store/db --include=*.go; grep -n "func convertReactionFromStoreWithCreators\|func (s \*APIService) convertReactionsFromStoreWithCreators" -A35 server/api/*.go; grep -n -i reaction server/api/acl_config.go proto/api/v1/memo_service.proto proto/api/*.proto | head -30)
+│
+◇  Bash(cat server/api/memo_service_reaction*.go server/api/reaction_service*.go 2>/dev/null; ls server/api; sed -n 170,215p server/api/resource_name.go; sed -n 510,535p server/api/user_service_memo_import.go; sed -n 90,140p server/api/space_service.go; sed -n 195,225p server/api/space_service.go; sed -n 35,55p server/api/user_service.go; sed -n 75,90p server/api/instance_service_validation.go; sed -n 195,205p store/space.go; sed -n 80,112p server/api/user_service_webhooks.go)
+│
+◇  Bash(cd /home/agent/workspace; cat web/src/components/MemoReactionListView/ReactionSelector.tsx | sed -n 1,200p; grep -rnE "reserved|reaction" proto/store/instance_setting.proto proto/api/instance_service.proto core/instancesetting; grep -rn "reaction" store/migration scripts | grep -v LATEST | head; grep -n "VARCHAR(256)" store/migration/mysql/LATEST.sql)
+│
+◇  Bash(cd /home/agent/workspace; grep -rnE "UpsertReaction|DeleteReaction\b|DeleteReaction\(|UpsertMemoReaction|DeleteMemoReaction|store\.Reaction\b|INTO [\`\"]?reaction|UPDATE [\`\"]?reaction|FROM [\`\"]?reaction|reaction_type|ReactionType" --include=*.go --include=*.sql --include=*.proto --include=*.ts --include=*.tsx . | grep -vE "node_modules|^./proto/gen|^./web/src/types/proto|\.factory-output|_test\.go|^./store/db/(sqlite|mysql|postgres)/reaction.go|^./server/api/reaction_service.go")
+│
+◇  Bash(cd /home/agent/workspace; cat server/api/reaction_service.go; sed -n 110,140p proto/api/memo_service.proto; sed -n 570,660p proto/api/memo_service.proto; sed -n 70,82p proto/api/CHANGELOG.md; sed -n 120,132p proto/api/CHANGELOG.md; sed -n 830,845p docs/design/declarative-configuration.md)
+│
+◇  Bash(cd /home/agent/workspace/server; cat mcp/catalog.go mcp/adapter.go mcp/result.go; cat mcp/validation.go | head -80; cat mcp/README.md; grep -n -iE "reaction" mcp/*.go api/connect_services.go api/acl_config.go api/api.go)
+│
+◇  Bash(cd /home/agent/workspace; grep -n -E "mapMemoWriteError" -A30 server/api/memo*.go | grep -A30 "func mapMemoWriteError"; grep -rniE "sql_mode|STRICT_" . --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=.factory-output | head; sed -n 120,175p store/test/containers.go; grep -n "go-sql-driver" go.mod; grep -rn "ReactionType" store/reaction.go store/store.go)
+│
+◇  Bash(cd /home/agent/workspace; grep -rniI "reaction\|memo_related\|MemoRelated" proto/store store core filter internal server/mcp server/api/instance_service*.go server/api/acl_config.go --exclude=*_test.go | grep -v "^server/frontend" | grep -v "^core/memoexport/format" | cut -c1-220)
+│
+◇  Bash(cd /home/agent/workspace/server/api; cat connect_interceptors.go connect_handler.go api.go; grep -n -B3 -A25 "Reaction" connect_services.go; grep -n -A30 "func mapMemoWriteError" *.go)
+│
+◇  Bash(sed -n 170,235p server/api/user_service_memo_export.go; grep -rnE "validateMemo\(|validateMemo\b" core; grep -rn -i "fieldbehavior\|protovalidate\|field_behavior" server --include=*.go | head; sed -n 590,655p proto/api/memo_service.proto; grep -rn "UpsertReaction\b" server core; cat store/reaction_policy.go; grep -rn "TrimSpace" server/api/memo_service.go server/api/memo_view_icon.go server/api/user_service_memo_views.go server/api/user_service_access_tokens.go server/api/auth_service*.go server/api/attachment_service.go; sed -n 185,215p server/api/instance_service_validation.go)
+│
+◇  Bash(cd /home/agent/workspace; grep -rn "func ValidateReactionWithdrawal\|func ValidateReactionWriteParticipation" -A35 store/*.go; sed -n 60,80p web/src/hooks/useReactionQueries.ts; grep -n "names.length\|handleReactionClick\|reactionType ===\|if (!reactionType" -B2 -A4 web/src/components/MemoReactionListView/hooks.ts web/src/components/MemoReactionListView/MemoReactionListView.tsx; grep -n -A14 "rpc DeleteMemoReaction\|// DeleteMemoReaction" proto/api/memo_service.proto | head; grep -n "func ExtractMemoReactionIDFromName" -A20 server/api/resource_name.go)
+│
+◇  Bash(cd /home/agent/workspace; cat web/src/components/MemoReactionListView/ReactionSelector.tsx; sed -n 1,30p web/src/components/MemoReactionListView/ReactionView.tsx; sed -n 60,80p web/src/hooks/useReactionQueries.ts; grep -rn "emojiName\b\|frimousse\|emoji-picker\|emojibase\|EmojiPicker" web/src web/package.json | grep -v locales | head -30)
+│
+◇  Bash(cd /home/agent/workspace; grep -n -iE -B2 -A8 "reaction" proto/api/memo_service.proto; ls proto/api; cat core/README.md; cat store/db/*/reaction_policy*.go | head -90; ls store store/db/sqlite; cat server/api/test/reaction_service_test.go | head -60)
+│
+◇  Bash(cd /home/agent/workspace; cat web/src/lib/emoji.ts; cat store/reaction.go store/reaction_policy.go; cat store/db/sqlite/reaction.go | sed -n 1,90p)
+│
+◇  Bash(cd /home/agent/workspace/server; cat mcp/adapter.go mcp/result.go)
+│
+◇  Bash(cd /home/agent/workspace/server; cat mcp/service.go; cat mcp/validation.go; grep -n -iE "reaction" mcp/*.go mcp/README.md; cat mcp/README.md)
+│
+◇  Bash(cd /home/agent/workspace; grep -n -i -B3 -A10 "TABLE \(IF NOT EXISTS \)\?\`\?reaction" store/migration/*/LATEST.sql; grep -rn "reaction_type\|ReactionType" store/migration store/test | cut -c1-200; grep -rn -i "protovalidate\|buf.validate" proto/api/memo_service.proto server/*.go | head)
+│
+◇  Bash(cd /home/agent/workspace; cat store/reaction_policy.go; cat server/api/connect_handler.go; grep -n -iE -B3 -A20 "reaction" server/api/connect_services.go; grep -rn -A30 "func mapMemoWriteError" server/api; grep -n -iE "reaction" server/api/acl_config.go)
+│
+◇  Bash(cd /home/agent/workspace; cat server/api/api.go; cat server/api/connect_interceptors.go | sed -n 70,400p)
+│
+◇  Bash(cd /home/agent/workspace; grep -n -i -B2 -A8 "reaction" proto/store/instance_setting.proto; grep -n "reserved\|MEMO_RELATED\|memo_related" proto/api/instance_service.proto proto/store/instance_setting.proto; grep -rn -i "ReactionType" server/mcp core/memoexport/*.go core/notification server/api/memo_*converters*.go | cut -c1-180; grep -rn -i "MEMO_RELATED\|reaction" store/migration/*/*/*.sql | cut -c1-200; sed -n 183,200p core/memoexport/validate.go; grep -n -i "reaction" CONTEXT.md; grep -rn -i "readmaxbytes\|WithReadMaxBytes\|BodyLimit\|MaxBytes" server/*.go server/api/*.go | head)
+│
+◇  Bash(cd /home/agent/workspace; cat server/api/user_service_memo_import.go server/api/user_service_memo_transfer.go | grep -n -iE "reaction|validate|func |InvalidArgument|warn" ; cat core/memoexport/validate.go core/memoexport/reader.go | grep -n -iE -B4 -A8 "reaction|^func ")
+│
+◇  Bash(sed -n 45,90p core/memoexport/writer.go; grep -rn "WriteMemo(" server/api core | grep -v _test; grep -rn -A4 "WriteMemo(record\|WriteMemo(\*\?memo" server/api/user_service_memo_export.go; grep -rnE 'codes.InvalidArgument, ".*(required|empty)' server/api/*.go | head -50; grep -rnE -B2 '(Title|Name|DisplayName|Content|Filename) == ""' server/api/*.go | grep -v _test | head -60; sed -n 22,30p core/identityprovider/identityprovider.go; sed -n 98,150p core/instancesetting/instancesetting.go; grep -rniE "blank|whitespace" server/api/*.go server/api/test core proto/api docs/design/memo-export* docs/design/memos-export-format.md AGENTS.md | head -40)
+│
+◇  Bash(cd /home/agent/workspace; grep -rn "func (s \*APIService) checkMemoReadAccess" -A30 server/api; grep -rn "Admin" core/access/*.go | head -30; sed -n 885,925p server/api/test/memo_export_test.go; grep -n "invalid attachment\|InvalidMediaType\|invalid.*location\|func Test.*Invalid" -i server/api/test/memo_export_test.go server/api/test/memo_location_test.go; grep -n "ReactionView\b\|actions.canWithdraw\|disabled" web/src/components/MemoReactionListView/ReactionView.tsx)
+│
+◇  Bash(sed -n 90,108p server/api/attachment_media_metadata.go; sed -n 138,155p server/api/user_service_memo_views.go; sed -n 84,92p server/api/attachment_service.go; sed -n 55,75p server/api/user_service_memo_export.go; sed -n 355,358p docs/design/memos-export-format.md; grep -n "minLength\|pattern" docs/design/memo-export/1.0/memo.schema.json)
+│
+◇  Bash(cd /home/agent/workspace; grep -rniE "reaction" store/migration store/migrator.go store/seed/*.go server/server.go cmd docs core/memoexport/doc.go core/memoexport/writer.go server/api/user_service_memo_import.go server/api/user_service_memo_transfer.go server/api/user_service_memo_export.go proto/api/user_service.proto proto/api/CHANGELOG.md| grep -vE "INSERT INTO reaction \(id"; echo ---; ls store/migration/*; grep -rn "seed" store/migrator.go | head -20; echo ---; grep -rniE "upsertMemoReaction|deleteMemoReaction" web/src --include=*.ts* | grep -v types/proto; grep -rn "grpc.NewServer" --include=*.go . | head)
+│
+◇  Bash(cd /home/agent/workspace; grep -rn "field_behavior\|fieldbehavior\|protovalidate\|FieldBehavior" server core internal --include=*.go | head; grep -n "MaxAPIRequestBytes *=" -r server; sed -n 45,65p server/api/api.go; cat web/src/components/MemoReactionListView/hooks.ts | sed -n 29,50p; sed -n 120,140p web/src/components/MemoReactionListView/ReactionView.tsx; head -5 web/src/lib/emoji-data.ts | cut -c1-200; grep -n "MemoService_UpsertMemoReaction\|UpsertMemoReaction\|reaction" server/mcp/catalog.go server/mcp/adapter.go | head; grep -n -A8 "INSERT INTO reaction\|INSERT INTO \`reaction" store/db/mysql/reaction.go store/db/postgres/reaction.go; grep -rn "sql_mode" store/db/mysql)
+│
+◇  Bash(cd /home/agent/workspace; grep -rn "maxEmoji17SequenceBytes =" markdown; grep -n "func IsEmoji" -A8 markdown/parser/*.go; cat web/src/lib/emoji.ts | head -30; sed -n 280,345p server/api/api.go; sed -n 1,60p store/reaction.go; sed -n 1,32p store/db/mysql/reaction.go; grep -n '"emojibase\|"unicode-emoji\|emoji' web/package.json
+│  cat > /dev/null <<'E'
+│  E
+│  node -e '1' 2>/dev/null && echo node)
+│
+◇  Bash(cd /home/agent/workspace/server; cat mcp/validation.go; cat mcp/service.go | sed -n 60,260p; sed -n 60,200p mcp/catalog.go; cat mcp/openapi.go | grep -n -iE "required|minLength|func "; grep -n -B3 -A30 "^    Reaction:" ../proto/gen/openapi.yaml; grep -n -iE "mcp" server.go)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 55,400p server/api/test/reaction_service_test.go | grep -nE "func Test|codes\.|ReactionType"; cat server/api/reaction_service_policy_test.go | grep -nE "func |UpsertReaction|store\.Reaction"; grep -rn "UpsertReaction" --include=*_test.go . | awk -F: '{print $1}' | sort | uniq -c; sed -n 1,30p store/doc.go; grep -n -A20 "func ValidateContent\|func.*validate.*[Cc]ontent" server/api/*.go store/memo.go | head -50; grep -rn "func.*[Vv]alidat" store/*.go | head -30)
+│
+◇  Bash(cd /home/agent/workspace; ls web/src/lib/emoji*; python3 -I -c '
+│  import re
+│  s=open("/home/agent/workspace/web/src/lib/emoji-data.ts",encoding="utf-8").read()
+│  e=re.findall(r"\[\s*\"([^\"]+)\"\s*,",s)
+│  print(len(e),max(len(x) for x in e),max(len(x.encode()) for x in e))'; head -c 600 web/src/lib/emoji-data.ts; grep -n "1174\|maxEmoji" -r markdown --include=*.go | head; grep -n "sql\|MariaDB\|256" store/test/README.md | head; grep -n '"thumbs-up"\|reaction' server/mcp/README.md proto/api/CHANGELOG.md | head; grep -n "func TestReaction\|func Test" store/test/reaction_test.go)
+│
+◇  Bash(cd /home/agent/workspace; grep -rn "maxGeneralRequestBytes *=\|maxGeneralRequestBytes  *=" server; sed -n 225,262p server/api/api.go; sed -n 225,262p server/api/test/memo_service_test.go; grep -rn "memoexport.Validate\|ValidateMemo\b\|memoexport\.Parse\|validateMemo(" --include=*.go server core | grep -v _test; sed -n 86,100p web/src/components/MemoReactionListView/ReactionView.tsx; grep -n "clickable" web/src/components/MemoReactionListView/ReactionView.tsx; sed -n 20,35p store/db/mysql/reaction.go; grep -n "MEMO_RELATED\|memo_related\|MemoRelated" -r store server core --include=*.go --include=*.sql | grep -v "server/frontend\|_test" | head)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 74,126p server/api/test/memo_location_test.go; grep -n "octet-stream\|^func Test" server/api/test/memo_export_test.go | head -30; grep -n "" server/api/user_service_memo_export.go | sed -n '178,192p;224,246p'; grep -n "AttachmentMediaType" -B3 core/memoexport/validate.go; sed -n 100,118p core/access/memo.go; grep -n "" core/memoexport/validate.go | sed -n '190,196p'; grep -n "" server/api/reaction_service.go | sed -n '90,97p;116,147p'; grep -n "" store/db/sqlite/reaction.go | sed -n '156,180p'; grep -n "func.*delete\|func.*Delete" store/db/sqlite/user_delete.go)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 70,135p proto/api/CHANGELOG.md; sed -n 13,18p store/test/README.md; grep -n "sql_mode\|sql-mode" -r store scripts docs README.md)
+│
+◇  Bash(cd /home/agent/workspace; grep -n -i -B3 -A8 "reaction" server/api/user_service_memo_export.go; sed -n 55,80p core/memoexport/writer.go)
+│
+◇  Bash(cd /home/agent/workspace; cat store/custom_icon.go store/memo_view_icon.go; sed -n 255,300p store/memo.go; grep -rn -B3 -A5 "ValidateSpaceIcon\|ValidateMemoViewIcon" server core --include=*.go | grep -v _test; cat web/src/hooks/useReactionQueries.ts; sed -n 185,300p store/migrator.go | head -5; sed -n 731,800p server/api/user_service_memo_import.go; sed -n 290,341p server/api/user_service_memo_import.go; grep -n "UpsertReaction" -B5 -A5 store/demo_seed_test.go | head -30; grep -n "reaction\|Reaction" -A3 store/test/reaction_test.go | grep -n 'ReactionType' | head; cat core/memopayload/runner.go | head -20)
+│
+◇  Bash(cd /home/agent/workspace; grep -n -A45 "Reaction:$" proto/gen/openapi.yaml | head -80; grep -rn "field_behavior\|GetFieldBehavior\|protovalidate" server/api/*.go internal | head; grep -n -B3 -A12 "rpc ImportMemos\b" proto/api/user_service.proto; grep -n "ImportMemos\|ExportMemos" server/api/connect_services.go server/mcp/catalog.go; grep -rn "memoexport.Read\b\|memoexport.Read(" --include=*.go . )
+│
+◇  Bash(cd /home/agent/workspace; grep -rnE "codes.Internal" server/api/*interceptor* server/api/connect*.go | head; grep -rniE "redact|sanitiz|internal server error" server/api/*.go | grep -v _test | head; grep -n "func mergeDSN" store/db/mysql/mysql.go)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 150,195p server/api/connect_interceptors.go; grep -n "gatewayErrorHandler\|WithErrorHandler\|requestBodyLimit\|LoggingInterceptor\|NewRecovery" server/api/api.go)
+│
+◇  Bash(cd /home/agent/workspace; grep -n "func (s \*APIService) UpsertMemoReaction\|GetReaction() == nil\|ReactionType: request\|throttleAndCharge\|checkMemoReadAccess" server/api/reaction_service.go; grep -n "reaction_type = 3\|such as an emoji\|Only reaction_type" proto/api/memo_service.proto; grep -n "Removed \`InstanceSetting.MemoRelatedSetting\|keeps the single field" proto/api/CHANGELOG.md; grep -n "mutationFn\|upsertMemoReaction" web/src/hooks/useReactionQueries.ts; grep -n "func toggle\|const toggleReaction" web/src/hooks/useReactionQueries.ts; grep -n "COMMON_EMOJI = \|emojiName = \|EMOJI_OPTIONS = " web/src/lib/emoji.ts; grep -n "clickable\b\|{reactionType}</span>" web/src/components/MemoReactionListView/ReactionView.tsx; sed -n 100,112p server/mcp/catalog.go; grep -n "WriteMemo(" -A3 server/api/user_service_memo_export.go)
+│
+◇  Bash(cd /home/agent/workspace; grep -n -B5 -A20 "func IsEmoji" markdown/parser/*.go; grep -rn "\.Seed(" --include=*.go . | grep -v _test; sed -n 74,82p proto/api/CHANGELOG.md; sed -n 112,135p server/server.go; grep -n "s.handler\b\|handler :\?=" server/server.go; grep -rniE "reaction" store/migration/*/26.* | head; D=$(go list -m -f '{{.Dir}}' github.com/grpc-ecosystem/grpc-gateway/v2 2>/dev/null); echo $D; grep -n -A3 "case codes.InvalidArgument" $D/runtime/errors.go)
+│
+◇  Bash(cd /home/agent/workspace; n(){ grep -n "$2" "$1" | head -${3:-20}; }; sed -n 170,178p cmd/memos/main.go
+│  n server/api/reaction_service.go 'func \|Store.UpsertReaction\|ReactionType:\|throttle\|checkMemoReadAccess\|mapReactionMutationError(err\|reaction is required\|fetchCurrentUser' 40
+│  n store/reaction.go 'func (s \*Store)\|preserves\|policy preserves'
+│  n server/mcp/adapter.go 'ServeHTTP\|apiErrorMessage\|newToolErrorResult(apiErrorMessage\|func apiErrorMessage'
+│  n server/mcp/service.go 'validateToolArguments\|adapter.execute'
+│  n server/mcp/result.go 'func newToolErrorResult\|IsError'
+│  n server/mcp/catalog.go '"reaction"'
+│  n server/api/connect_handler.go 'func convertGRPCError\|connect.NewError'
+│  n server/api/api.go 'func gatewayErrorHandler\|DefaultHTTPErrorHandler\|RegisterMemoServiceHandlerServer\|connectHandler.Register\|HasPrefix(requestPath'
+│  n server/api/connect_interceptors.go 'CodeInvalidArgument'
+│  n server/api/user_service_memo_import.go 'func (s \*APIService) ImportMemoExport\|func (i \*memoImporter) importMemo\|func (i \*memoImporter) createMemo'
+│  n server/api/user_service_memo_transfer.go 'invalid memo export file\|memoexport.Read'
+│  n core/memoexport/validate.go 'ReactionType\|reaction requires'
+│  n AGENTS.md 'Thin handlers\|New business rules\|core/. | Business\|Return service errors\|Wrap errors\|Markdown, filter\|Go service or router\|Layering rules\|Imports point'
+│  n core/README.md 'needs several\|apply the same\|validation packages\|A write path\|must not import\|per resource'
+│  n store/doc.go 'several store\|core'
+│  n web/src/hooks/useReactionQueries.ts 'upsertMemoReaction\|onError\|handleError'
+│  n store/migrator.go 'func (s \*Store) Seed'
+│  n server/api/memo_access.go 'codes.Internal, "%s'
+│  grep -n "UpsertMemoReaction" -A3 server/api/reaction_service_policy_test.go | head; grep -n "func TestUpsertMemoReactionRequiresReaction" server/api/test/reaction_service_test.go)
+│
+│  All five answers are in. Before deciding, I'll check the lines the defaults depend on and look for the answerers' transcripts, so their full answers can be saved.
+│
+◇  Bash(sed -n 165,230p server/api/user_service_memo_export.go; echo ----; sed -n 318,365p docs/design/memos-export-format.md; grep -n '^Status\|^## \|^### ' docs/design/memos-export-format.md | tail -12; echo ----; sed -n 195,240p store/seed/sqlite/01__dump.sql | grep -c "''"; sed -n 50,75p server/api/test/reaction_service_test.go; echo ----; find ~/.claude /tmp -name '*a8a42bdc9236cdb29*' 2>/dev/null; git status --short)
+│
+│  Next I'll save each answerer's full report verbatim from its transcript, then write the handoff.
+│
+◇  Bash(cd /home/agent/.claude/projects/-home-agent-workspace/dd966f23-a223-42db-989e-882010773ba5/subagents && H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6856/repo/.factory-output/32abbca8-7386-4d75-affc-aa15efdc80b4/handoff/02-grill; mkdir -p $H/answers
+│  i=1; for id in a8a42bdc9236cdb29 a2daaabbba7db8da0 ac38be8492dcd3833 a3b8f8d14be1f6b49 adb25c805c1338ab3; do
+│   { echo "# Q$i prompt"; jq -rs '[.[]|select(.type=="user")][0].message.content | if type=="string" then . else map(.text//"")|join("\n") end' agent-$id.jsonl; echo; echo "# Q$i answer (verbatim)"; jq -rs '[.[]|select(.type=="assistant")|.message.content[]?|if .type=="text" then .text elif (.type=="tool_use" and .name=="SubagentHandback") then (.input|to_entries|map(.value|tostring)|join("\n")) else empty end]|last' agent-$id.jsonl; } > $H/answers/q$i.md; i=$((i+1)); done; wc -c $H/answers/*; tail -5 $H/answers/q1.md; grep -c . $H/answers/*)
+│
+◇  Bash(H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6856/repo/.factory-output/32abbca8-7386-4d75-affc-aa15efdc80b4/handoff/02-grill
+│  python3 -I - "$H/handoff.md" <<'EOF'
+│  import sys
+│  summary = """grill passed, nothing blocks. Path: diagnose (recorded red repro at 01-triage/repro.sh). 5 questions, 1 round: 0 changed-plan, 3 confirmed, 2 unknown-reversible, 0 unknown-irreversible. The grill settled the brief's open items rather than overturning it. Build: (1) in UpsertMemoReaction (server/api/reaction_service.go), reject with InvalidArgument a reactionType that is blank per strings.TrimSpace or over 256 characters (runes; matches MySQL VARCHAR(256)); store accepted values unchanged; no emoji or allowlist. This one check covers Connect, REST and MCP. (2) In buildMemoExportRecord (server/api/user_service_memo_export.go), skip stored reactions whose type is exactly "" with slog.Warn, so instances already affected can export again, as is done for invalid locations; no data is deleted or migrated, and the archive validator stays strict. (3) Add a dated Unreleased amendment to docs/design/memos-export-format.md and tests in server/api/test/. The export skip (2) and the length cap are defaults no source mandates; each is a few lines to reverse. No proto, schema or auth change."""
+│  doc = f"""# grill handoff
+│  Status: passed: all questions settled from sources or reversible defaults; no block
+│
+│  ## Summary
+│  {summary}
+│
+│  ## Intent
+│  Stop an empty reaction type from breaking a user's memo export: the reaction call must be refused with a 4xx, and, in the issue's words, "so the export keeps working".
+│
+│  ## Decisions
+│  | decision | source | how to reverse | cost to reverse |
+│  |---|---|---|---|
+│  | Path `diagnose` | grill skill: "a bug with a recorded reproduction"; 01-triage/repro.sh, exit 1 on base | route to implement | low |
+│  | Export skips stored reactions with `ReactionType == ""` and logs a warning | No source mandates it. Precedent: invalid location omitted (`user_service_memo_export.go:179-182`), media type fallback (`memos-export-format.md:330-334`); issue: "so the export keeps working" | delete the skip and the amendment entry | low |
+│  | Cap at 256 runes | Issue: "optionally cap its length"; `store/migration/mysql/LATEST.sql:129` VARCHAR(256) | remove the condition or change the constant | low |
+│  | Blank = `strings.TrimSpace(x) == ""`; accepted values stored as sent | issue: "empty or whitespace-only"; `server/api/user_service.go:43` | change the predicate | low |
+│  | No emoji or allowlist restriction | `proto/api/memo_service.proto:595` "such as an emoji"; `memo_service_test.go:238` uses "eyes"; `CHANGELOG.md:77-79` | add a check later | low |
+│  | Check inline in the handler, not in a new `core/reaction` (deviates from the Q5 answerer's suggestion) | one caller, one-line predicate; inline blank checks in `server/api` (`user_service.go:43`, `space_service.go:95-97`) | move into `core/reaction` | low |
+│
+│  Rejected alternatives:
+│  - Handler check only (the issue's "one file, about 5 lines"): leaves instances with a stored empty row failing to export, and a memo owner who is not an admin cannot delete another user's row (`reaction_service.go:131`).
+│  - Migration deleting empty rows: irreversible data change, and needs all three drivers.
+│  - Placeholder type at export: invents data.
+│  - Loosening `validate.go` or the schema: design keeps readers strict (`memos-export-format.md:335-336`; `memo.schema.json:76`).
+│  - Byte-based cap: would refuse multi-byte values MySQL accepts today.
+│  - No cap: meets the empty-type requirement, but leaves over-256 values returning 500 on strict MySQL (inferred, UNVERIFIED) and unbounded on SQLite.
+│  - Enforcement in `Store.UpsertReaction`: would surface as Internal without a new sentinel error (`reaction_service.go:159-167`).
+│
+│  Relied on from triage: "Subject to Q1 and Q2: stored empty rows and over-long types are handled as the grill decides." and "any export behaviour change goes under `## Amendments`".
+│
+│  ## Constraints
+│  - Error: `status.Error/Errorf(codes.InvalidArgument, ...)`.
+│  - No `.proto`, migration, generated-file or web change. Do not modify or delete stored rows.
+│  - `core/memoexport/validate.go` and `memo.schema.json` stay as they are.
+│  - The export skip matches only `""`; whitespace-only stored rows are valid for the archive and are still exported.
+│  - Short text types ("eyes", "thumbs-up", "THUMBS_UP") and multi-code-point emoji stay accepted.
+│  - Design doc: append an amendment only; do not edit the frozen body.
+│
+│  ## Files
+│  Read only; none modified.
+│  - `server/api/reaction_service.go:53-108,131` handler, delete permission
+│  - `server/api/user_service_memo_export.go:172-215` record build, location precedent, reaction loop
+│  - `core/memoexport/validate.go:76-83,191-194` fallback and reaction rule
+│  - `docs/design/memos-export-format.md:304-364` amendments
+│  - `server/api/test/reaction_service_test.go:50-70` existing validation test
+│  - `store/seed/sqlite/01__dump.sql:195-240` seeded reactions
+│
+│  ## Evidence
+│  - Five answerer prompts and verbatim answers: `answers/q1.md` to `answers/q5.md`.
+│  - Read the export record builder and design amendments directly: they match the Q1 citations.
+│  - `sed -n 195,240p store/seed/sqlite/01__dump.sql | grep -c "''"` printed 0 (no empty literal in the seeded reaction lines).
+│  - `git status --short`: clean. No tests run at this stage.
+│
+│  ## Open questions
+│  None blocking. UNVERIFIED (answerer knowledge, not run): MySQL strict/non-strict behaviour over 256 characters; PostgreSQL index-size behaviour for very long values; MySQL counting VARCHAR in characters.
+│
+│  ## Failed attempts
+│  None.
+│
+│  ## Next stage must
+│  1. Turn the empty-type case of `../01-triage/repro.sh` into a red test, then fix per the brief.
+│  2. Test the export skip by inserting the bad row with `ts.Store.UpsertReaction` (bypasses the handler).
+│  3. Run `go test ./server/... ./core/...`, then the full suite once, and `go vet ./...`.
+│  4. Carry the decision log to the PR, leading with the two unmandated defaults (export skip, 256 cap).
+│
+│  ## Stage output
+│  ### Decision log
+│  | # | question | outcome | answer or default | source | how to reverse | cost to reverse |
+│  |---|---|---|---|---|---|---|
+│  | 1 | What should export do with reactions already stored with an empty type? | unknown-reversible | Skip them with `slog.Warn`; leave the rows (answers/q1.md) | precedent `user_service_memo_export.go:179-182`, `memos-export-format.md:330-334`; issue "so the export keeps working" | remove skip and amendment | low |
+│  | 2 | Length limit, value and unit? | unknown-reversible | 256 runes, InvalidArgument (answers/q2.md) | issue "optionally cap its length"; `mysql/LATEST.sql:129` | remove condition | low |
+│  | 3 | What counts as blank; trim stored values? | confirmed | TrimSpace for rejection; whitespace-only refused. Storing as sent is a default no source mandates (answers/q3.md) | issue; `user_service.go:43`; `reaction_service.go:87` | change predicate | low |
+│  | 4 | Restrict to an allowed set or emoji? | confirmed | No; the configured list was removed (answers/q4.md) | `memo_service.proto:595`; `CHANGELOG.md:77-79` | add check | low |
+│  | 5 | Which write paths exist, and where does the rule go? | confirmed | Connect, REST and MCP all reach `UpsertMemoReaction`; import writes no reactions; demo seed is raw SQL (answers/q5.md) | `server/api/api.go:211,237`; `server/mcp/adapter.go:30-36` | move to `core/reaction` | low |
+│
+│  ### Counts
+│  Asked 5 (1 round): changed-plan 0, confirmed 3, unknown-reversible 2, unknown-irreversible 0.
+│
+│  ### Updated brief
+│  Goal: a reaction with no type is refused, and export keeps working, including on instances that already stored one.
+│
+│  Changes:
+│  - `server/api/reaction_service.go`, `UpsertMemoReaction`, beside the nil-reaction check: refuse blank and over-256-rune types.
+│  - `server/api/user_service_memo_export.go`, reaction loop in `buildMemoExportRecord`: skip `ReactionType == ""` with `slog.Warn` (memo UID, reaction id).
+│  - `docs/design/memos-export-format.md`: append `### 2026-12-28 (Unreleased): reactions with an empty type`, saying exports omit them, stored rows are unchanged, readers still reject them.
+│  - Tests in `server/api/test/` (`reaction_service_test.go`, `memo_export_test.go`).
+│
+│  Acceptance criteria:
+│  - AC-1: upsert with an empty or omitted `reactionType` returns InvalidArgument (REST 400) and stores nothing.
+│  - AC-2: a whitespace-only type is refused the same way.
+│  - AC-3: a type of 257 runes is refused the same way; one of exactly 256 runes (including multi-byte) is accepted.
+│  - AC-4: emoji, including multi-code-point ones, and short text types are accepted and stored unchanged.
+│  - AC-5: after a refused call, the user's export succeeds.
+│  - AC-6: with an empty-type row already stored (including one by another user), export succeeds, omits that reaction, keeps the memo and its other reactions, and leaves the row in the database.
+│  - AC-7: the amendment above is present.
+│
+│  Out of scope: proto/schema changes, data migration, reaction import, web changes, archive reader/validator changes.
+│
+│  ### Path
+│  `diagnose`: a bug with a recorded, red reproduction (`../01-triage/repro.sh`).
+│  """
+│  open(sys.argv[1], "w").write(doc)
+│  print(len(summary))
+│  EOF)
+│
+│  <result>{"status":"passed","summary":"grill passed, nothing blocks. Path: diagnose (recorded red repro at 01-triage/repro.sh). 5 questions, 1 round: 0 changed-plan, 3 confirmed, 2 unknown-reversible, 0 unknown-irreversible. The grill settled the brief's open items rather than overturning it. Build: (1) in UpsertMemoReaction (server/api/reaction_service.go), reject with InvalidArgument a reactionType that is blank per strings.TrimSpace or over 256 characters (runes; matches MySQL VARCHAR(256)); store accepted values unchanged; no emoji or allowlist. This one check covers Connect, REST and MCP. (2) In buildMemoExportRecord (server/api/user_service_memo_export.go), skip stored reactions whose type is exactly \"\" with slog.Warn, so instances already affected can export again, as is done for invalid locations; no data is deleted or migrated, and the archive validator stays strict. (3) Add a dated Unreleased amendment to docs/design/memos-export-format.md and tests in server/api/test/. The export skip (2) and the length cap are defaults no source mandates; each is a few lines to reverse. No proto, schema or auth change.","findings":[]}</result>
+│
+●  [griller] Agent stopped
+│
+●  [griller] Capturing session
+│
+◇  Collecting commits
+│
+[2K[1A[2K[1A[2K[1A[2K[G│
+◆  Collecting commits
+│
+◆  [griller] Agent signaled completion after 1 iteration(s).
+│
+◆  Run complete: agent finished after 1 iteration(s).
+│
+│  Context window: 73k
+┌   builder 
+│
+◇  Sandcastle Run ─────────────────────────╮
+│                                          │
+│  Agent: builder                          │
+│  Sandbox: docker                         │
+│  Max iterations: 1                       │
+│  Branch: factory-diagnose-1798467860524  │
+│                                          │
+├──────────────────────────────────────────╯
+│
+●  [builder] Iteration 1/1
+│
+◇  Setting up sandbox
+│
+[2K[1A[2K[1A[2K[G[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G│
+◆  Setting up sandbox
+│
+│  mkdir -p '/home/agent/.claude' '/home/agent/.claude/skills' && chown 501:20 '/home/agent/.claude' '/home/agent/.claude/skills'
+│  git config --global --add safe.directory '*' && go mod download && export COREPACK_ENABLE_DOWNLOAD_PROMPT=0 && corepack enable --install-directory /opt/mise-data/shims && cd web && pnpm install --frozen-lockfile
+│
+◆  [builder] Agent started
+│
+│  **Ticket: "A reaction with an empty type is accepted and then every memo export of that user fails with 500"** (diagnose stage). I'll read the prior handoffs and the affected code first, then build the red test.
+│
+◇  Bash(cd /Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6856/repo/.factory-output/32abbca8-7386-4d75-affc-aa15efdc80b4/handoff; cat 01-triage/repro.sh 01-triage/repro.log; cat 02-grill/answers/q1.md; cd /home/agent/workspace; git status --short; git log --oneline -1; ls docs/adr GLOSSARY.md docs/agents 2>&1)
+│
+◇  Bash(cd /home/agent/workspace; cat server/api/reaction_service.go; sed -n 120,240p server/api/user_service_memo_export.go; cat server/api/test/reaction_service_test.go | sed -n 1,90p; rg -n "^func " server/api/test/memo_export_test.go; sed -n 1,120p server/api/test/memo_export_test.go; sed -n 300,380p docs/design/memos-export-format.md; sed -n 180,200p core/memoexport/validate.go)
+│
+│  Now the recorded live reproduction on the untouched base, then the first red test at the service seam.
+│
+◇  Bash(cd /home/agent/workspace; H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6856/repo/.factory-output/32abbca8-7386-4d75-affc-aa15efdc80b4/handoff; mkdir -p $H/03-diagnose
+│  go build -buildvcs=true -o /tmp/memos-base ./cmd/memos && { /tmp/memos-base --port 8081 --data "$(mktemp -d)" >$H/03-diagnose/server-base.log 2>&1 & P=$!; sleep 4; (cd "$(mktemp -d)" && bash $H/01-triage/repro.sh) >$H/03-diagnose/repro-red.log 2>&1; echo "exit=$?" >>$H/03-diagnose/repro-red.log; kill $P; }; cut -c1-160 $H/03-diagnose/repro-red.log
+│  sed -n 137,160p server/api/test/memo_export_test.go; sed -n 215,250p server/api/test/memo_export_test.go)
+│
+│  The live reproduction is red on the base (`export: 500`, exit 1). Slice 1: blank types are refused, stored nowhere, and export still works.
+│
+◇  Bash(cd /home/agent/workspace; H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6856/repo/.factory-output/32abbca8-7386-4d75-affc-aa15efdc80b4/handoff/03-diagnose
+│  python3 -I - <<'EOF'
+│  p='server/api/test/reaction_service_test.go'
+│  s=open(p).read()
+│  marker='func TestListCommentsIncludesReactionResourceNames'
+│  new='''func TestUpsertMemoReactionRejectsBlankType(t *testing.T) {
+│  	ctx := context.Background()
+│  	ts := NewTestService(t)
+│  	defer ts.Cleanup()
+│
+│  	user, err := ts.CreateRegularUser(ctx, "reaction-blank-user")
+│  	require.NoError(t, err)
+│  	userCtx := ts.CreateUserContext(ctx, user.ID)
+│  	memo, err := ts.Service.CreateMemo(userCtx, &apipb.CreateMemoRequest{
+│  		Memo: &apipb.Memo{Content: "blank reaction", Visibility: apipb.Visibility_PUBLIC},
+│  	})
+│  	require.NoError(t, err)
+│
+│  	for _, reactionType := range []string{"", "   ", "\\t\\n", "\\u3000"} {
+│  		_, err = ts.Service.UpsertMemoReaction(userCtx, &apipb.UpsertMemoReactionRequest{
+│  			Parent:   memo.Name,
+│  			Reaction: &apipb.Reaction{ReactionType: reactionType},
+│  		})
+│  		require.Equal(t, codes.InvalidArgument, status.Code(err), "reaction type %q", reactionType)
+│  	}
+│
+│  	listed, err := ts.Service.ListMemoReactions(ctx, &apipb.ListMemoReactionsRequest{Parent: memo.Name})
+│  	require.NoError(t, err)
+│  	require.Empty(t, listed.Reactions)
+│  	require.Len(t, exportArchive(t, ts, user).Memos, 1)
+│  }
+│
+│  '''
+│  s=s.replace(marker,new+marker,1)
+│  open(p,'w').write(s)
+│  EOF
+│  go test ./server/api/test/ -run 'TestUpsertMemoReaction' -count=1 2>&1 | tee $H/loop-red.log | tail -30)
+│
+│  Red on the symptom: an empty type returns OK. Now the minimal fix, then the next slice (length).
+│
+◇  Bash(cd /home/agent/workspace; python3 -I - <<'EOF'
+│  p='server/api/reaction_service.go'
+│  s=open(p).read()
+│  s=s.replace('''		return nil, status.Error(codes.InvalidArgument, "reaction is required")
+│  	}
+│  ''','''		return nil, status.Error(codes.InvalidArgument, "reaction is required")
+│  	}
+│  	// A blank type cannot be written to a memo export.
+│  	if strings.TrimSpace(request.Reaction.ReactionType) == "" {
+│  		return nil, status.Error(codes.InvalidArgument, "reaction type is required")
+│  	}
+│  ''')
+│  s=s.replace('\t"log/slog"\n','\t"log/slog"\n\t"strings"\n')
+│  open(p,'w').write(s)
+│  p='server/api/test/reaction_service_test.go'
+│  s=open(p).read()
+│  marker='func TestListCommentsIncludesReactionResourceNames'
+│  new='''func TestUpsertMemoReactionLimitsTypeLength(t *testing.T) {
+│  	ctx := context.Background()
+│  	ts := NewTestService(t)
+│  	defer ts.Cleanup()
+│
+│  	user, err := ts.CreateRegularUser(ctx, "reaction-length-user")
+│  	require.NoError(t, err)
+│  	userCtx := ts.CreateUserContext(ctx, user.ID)
+│  	memo, err := ts.Service.CreateMemo(userCtx, &apipb.CreateMemoRequest{
+│  		Memo: &apipb.Memo{Content: "long reaction", Visibility: apipb.Visibility_PUBLIC},
+│  	})
+│  	require.NoError(t, err)
+│
+│  	_, err = ts.Service.UpsertMemoReaction(userCtx, &apipb.UpsertMemoReactionRequest{
+│  		Parent:   memo.Name,
+│  		Reaction: &apipb.Reaction{ReactionType: strings.Repeat("é", 257)},
+│  	})
+│  	require.Equal(t, codes.InvalidArgument, status.Code(err))
+│
+│  	// The limit counts characters, not bytes, and accepted types are stored as sent.
+│  	accepted := []string{strings.Repeat("é", 256), "👨‍👩‍👧‍👦", "🇯🇵", "👍🏽", "thumbs-up", " eyes "}
+│  	for _, reactionType := range accepted {
+│  		reaction, err := ts.Service.UpsertMemoReaction(userCtx, &apipb.UpsertMemoReactionRequest{
+│  			Parent:   memo.Name,
+│  			Reaction: &apipb.Reaction{ReactionType: reactionType},
+│  		})
+│  		require.NoError(t, err, "reaction type %q", reactionType)
+│  		require.Equal(t, reactionType, reaction.ReactionType)
+│  	}
+│
+│  	archive := exportArchive(t, ts, user)
+│  	require.Len(t, archive.Memos, 1)
+│  	exported := make([]string, 0, len(accepted))
+│  	for _, reaction := range archive.Memos[0].Reactions {
+│  		exported = append(exported, reaction.ReactionType)
+│  	}
+│  	require.ElementsMatch(t, accepted, exported)
+│  }
+│
+│  '''
+│  s=s.replace(marker,new+marker,1)
+│  open(p,'w').write(s)
+│  EOF
+│  go test ./server/api/test/ -run 'TestUpsertMemoReaction' -count=1 2>&1 | grep -v ' INFO ' | tail -20)
+│
+◇  Bash(cd /home/agent/workspace; python3 -I - <<'EOF'
+│  p='server/api/reaction_service.go'
+│  s=open(p).read()
+│  s=s.replace('''		return nil, status.Error(codes.InvalidArgument, "reaction type is required")
+│  	}
+│  ''','''		return nil, status.Error(codes.InvalidArgument, "reaction type is required")
+│  	}
+│  	if utf8.RuneCountInString(request.Reaction.ReactionType) > maxReactionTypeLength {
+│  		return nil, status.Errorf(codes.InvalidArgument, "reaction type must be at most %d characters", maxReactionTypeLength)
+│  	}
+│  ''')
+│  s=s.replace('\t"strings"\n','\t"strings"\n\t"unicode/utf8"\n')
+│  s=s.replace('''	"github.com/usememos/memos/store"
+│  )
+│  ''','''	"github.com/usememos/memos/store"
+│  )
+│
+│  // maxReactionTypeLength is the size of the MySQL reaction_type column, in characters.
+│  const maxReactionTypeLength = 256
+│  ''')
+│  open(p,'w').write(s)
+│  p='server/api/test/memo_export_test.go'
+│  s=open(p).read()
+│  marker='func TestWriteMemoExportCrossChunkRelations'
+│  new='''func TestWriteMemoExportWithStoredEmptyReactionType(t *testing.T) {
+│  	ts := NewTestService(t)
+│  	defer ts.Cleanup()
+│  	ctx := context.Background()
+│  	user, err := ts.CreateRegularUser(ctx, "empty-reaction-exporter")
+│  	require.NoError(t, err)
+│  	other, err := ts.CreateRegularUser(ctx, "empty-reaction-reactor")
+│  	require.NoError(t, err)
+│  	memo, err := ts.Service.CreateMemo(ts.CreateUserContext(ctx, user.ID), &apipb.CreateMemoRequest{
+│  		MemoId: "emptyreact1",
+│  		Memo:   &apipb.Memo{Content: "A memo with an old reaction", Visibility: apipb.Visibility_PUBLIC},
+│  	})
+│  	require.NoError(t, err)
+│  	memoID := parseMemoIDFromNameForTest(t, ts, memo.Name)
+│
+│  	// Writing through the store reproduces rows saved before the API rejected them.
+│  	for _, reaction := range []*store.Reaction{
+│  		{CreatorID: other.ID, MemoID: memoID, ReactionType: ""},
+│  		{CreatorID: other.ID, MemoID: memoID, ReactionType: "👍"},
+│  		{CreatorID: user.ID, MemoID: memoID, ReactionType: "   "},
+│  	} {
+│  		_, err = ts.Store.UpsertReaction(ctx, reaction)
+│  		require.NoError(t, err)
+│  	}
+│
+│  	archive := exportArchive(t, ts, user)
+│  	require.Len(t, archive.Memos, 1)
+│  	exported := make([]string, 0, len(archive.Memos[0].Reactions))
+│  	for _, reaction := range archive.Memos[0].Reactions {
+│  		exported = append(exported, reaction.ReactionType)
+│  	}
+│  	require.ElementsMatch(t, []string{"👍", "   "}, exported)
+│
+│  	stored, err := ts.Store.ListReactions(ctx, &store.FindReaction{MemoID: &memoID})
+│  	require.NoError(t, err)
+│  	require.Len(t, stored, 3)
+│  }
+│
+│  '''
+│  s=s.replace(marker,new+marker,1)
+│  open(p,'w').write(s)
+│  EOF
+│  go test ./server/api/test/ -run 'TestUpsertMemoReaction|TestWriteMemoExportWithStoredEmptyReactionType' -count=1 2>&1 | grep -v ' INFO ' | tail -20)
+│
+│  The length slice passes, and the stored-row test is red at `validate.go:193`, the same failure as in the issue. Now the export skip and the design amendment.
+│
+◇  Bash(cd /home/agent/workspace; python3 -I - <<'EOF'
+│  p='server/api/user_service_memo_export.go'
+│  s=open(p).read()
+│  old='''		if !ok {
+│  			continue
+│  		}
+│  		record.Reactions = append('''
+│  assert s.count(old)==1
+│  s=s.replace(old,'''		if !ok {
+│  			continue
+│  		}
+│  		// Older releases stored empty types, which the archive does not allow.
+│  		if reaction.ReactionType == "" {
+│  			slog.Warn("omitting reaction with empty type from export",
+│  				slog.String("memo_uid", memo.UID), slog.Int64("reaction_id", int64(reaction.ID)))
+│  			continue
+│  		}
+│  		record.Reactions = append(''')
+│  open(p,'w').write(s)
+│  p='docs/design/memos-export-format.md'
+│  s=open(p).read().rstrip('\n')
+│  s+='''
+│
+│  ### 2026-12-28 (Unreleased): reactions with an empty type
+│
+│  Exports omit a stored reaction whose type is empty. The stored reaction is unchanged, and the rest of the memo is
+│  exported. Archive readers still reject a reaction without a type.
+│
+│  Why: the API accepted an empty type, and one such reaction made the whole export fail. It now rejects a type that is
+│  blank or longer than 256 characters.
+│  '''
+│  open(p,'w').write(s)
+│  EOF
+│  H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6856/repo/.factory-output/32abbca8-7386-4d75-affc-aa15efdc80b4/handoff/03-diagnose
+│  gofmt -l server; go test ./server/api/test/ -run 'TestUpsertMemoReaction|TestWriteMemoExportWithStoredEmptyReactionType' -count=1 -v 2>&1 | grep -E '^(=== RUN|--- |\s+---|PASS|FAIL|ok)|omitting' | tee $H/loop-green.log
+│  go build -buildvcs=true -o /tmp/memos-fix ./cmd/memos && { /tmp/memos-fix --port 8081 --data "$(mktemp -d)" >$H/server-fix.log 2>&1 & P=$!; sleep 4; (cd "$(mktemp -d)" && bash $H/../01-triage/repro.sh) >$H/repro-green.log 2>&1; echo "exit=$?" >>$H/repro-green.log; kill $P; wait $P; }; cut -c1-160 $H/repro-green.log)
+│
+◇  Bash(cd /home/agent/workspace; H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6856/repo/.factory-output/32abbca8-7386-4d75-affc-aa15efdc80b4/handoff/03-diagnose
+│  sed -e 's|echo "$1: $code $(head|echo "$code" > code.out; echo "$1: $code $(head|' -e 's|^E=$code;|E=$(cat code.out);|' -e 's|^\[ -n "$N" \] \&\&|[ "$N" != null ] \&\&|' $H/../01-triage/repro.sh > $H/repro.sh
+│  for v in base:red fix:green; do bin=/tmp/memos-${v%:*}; log=$H/repro-${v#*:}.log; $bin --port 8081 --data "$(mktemp -d)" >$H/server-${v%:*}.log 2>&1 & P=$!; sleep 4; (cd "$(mktemp -d)" && bash $H/repro.sh) >$log 2>&1; echo "exit=$?" >>$log; kill $P; wait $P; echo "== $v"; cut -c1-110 $log; done
+│  go vet ./... ; echo vet=$?
+│  go test ./server/... ./core/... -count=1 2>&1 | grep -E '^(ok|FAIL|--- FAIL)'
+│  go test ./... 2>&1 | tee $H/full-suite.log | grep -E '^(ok|FAIL|--- FAIL)'; echo full=${PIPESTATUS[0]}
+│  go fix -diff ./server/... ; echo fix=$?
+│  git diff --check; git status --short)
+│
+◇  Bash(cd /home/agent/workspace; go test -race ./server/... ./core/... -count=1 2>&1 | grep -E '^(ok|FAIL|--- FAIL|WARNING: DATA|#|cgo)|race' | head -30; echo race=${PIPESTATUS[0]}
+│  git add -A && git commit -qm 'fix(api): reject blank and over-long reaction types
+│
+│  An empty reaction type was accepted and stored, after which every memo
+│  export containing it failed. Reject blank types and types over 256
+│  characters, and omit already stored empty types from exports.
+│
+│  Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>' && git log --oneline -1 && git show --stat HEAD | tail -7 && git status --short && git diff HEAD~1 -- server/api/*.go)
+│
+◇  Bash(H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6856/repo/.factory-output/32abbca8-7386-4d75-affc-aa15efdc80b4/handoff/03-diagnose
+│  python3 -I - "$H" <<'EOF'
+│  import sys
+│  H=sys.argv[1]
+│  summary='''diagnose passed; committed 1c033457b on the current branch (not pushed). Cause: UpsertMemoReaction stored reactionType unvalidated, while the export validator rejects an empty one (core/memoexport/validate.go:192), failing the whole export. Fix: (1) the handler rejects blank (strings.TrimSpace) and over-256-character types with InvalidArgument, covering Connect, REST and MCP; (2) export skips already-stored "" reactions with a warning, leaving rows in place; (3) Unreleased amendment in docs/design/memos-export-format.md; 3 new tests. Live repro red on base (export 500, exit 1), green on fix (400s, export 200, exit 0). go test ./..., go test -race ./server/... ./core/..., go vet ./..., go fix -diff ./server/... all pass; golangci-lint not installed; MySQL/PostgreSQL not exercised. Triage's repro.sh could never exit 0 (status variable set in a pipeline subshell); a corrected copy is in 03-diagnose/repro.sh. Two defaults no source mandates, for the human reviewer: the export skip and the 256 cap.'''
+│  doc=f'''# diagnose handoff
+│  Status: passed: cause fixed and committed (1c033457b); reproduction green
+│
+│  ## Summary
+│  {summary}
+│
+│  ## Intent
+│  Refuse an empty reaction type with a 4xx so that one reaction can no longer make a user's whole memo export fail, and, in the issue's words, keep "the export ... working", including on instances that already stored such a row.
+│
+│  ## Decisions
+│  | decision | source | how to reverse | cost to reverse |
+│  |---|---|---|---|
+│  | Export skips stored reactions with type exactly "" and logs a warning (grill default) | 02-grill: "skip stored reactions whose type is exactly \\"\\" with slog.Warn"; precedent: invalid location omitted in the same function | delete the skip, its test and the amendment | low |
+│  | Cap 256 runes, as constant `maxReactionTypeLength` (grill default) | 02-grill: "over 256 characters (runes; matches MySQL VARCHAR(256))" | remove the check or change the constant | low |
+│  | Blank = strings.TrimSpace; accepted values stored as sent; no allowlist | 02-grill brief; issue "empty or whitespace-only" | change the predicate | low |
+│  | Check inline in the handler, beside the nil-reaction check | 02-grill decision | move to core/reaction | low |
+│  | Error messages "reaction type is required" / "reaction type must be at most 256 characters" | sibling "reaction is required" | edit strings | low |
+│  | Deviation from triage: used a corrected copy of repro.sh | 01-triage/repro.sh sets `code` inside `react`, which runs in a pipeline subshell, so `E=$code` is empty and it always exits 1; triage's "0 once an empty type returns 400" is wrong | use the original | low |
+│
+│  ## Constraints
+│  - No .proto, migration, generated or web change; no stored row is modified or deleted.
+│  - core/memoexport/validate.go and memo.schema.json unchanged: readers stay strict.
+│  - Export skips only ""; whitespace-only stored rows are still exported.
+│
+│  ## Files
+│  Modified (commit 1c033457b):
+│  - server/api/reaction_service.go:20-21 constant; :72-78 checks
+│  - server/api/user_service_memo_export.go:210-215 skip
+│  - server/api/test/reaction_service_test.go TestUpsertMemoReactionRejectsBlankType, TestUpsertMemoReactionLimitsTypeLength
+│  - server/api/test/memo_export_test.go TestWriteMemoExportWithStoredEmptyReactionType
+│  - docs/design/memos-export-format.md amendment "2026-12-28 (Unreleased): reactions with an empty type"
+│  Read: core/memoexport/validate.go:180-200.
+│
+│  ## Evidence
+│  All logs are in this directory.
+│  - Base, original 01-triage script: export 500, exit 1 (repro-red.log was overwritten by the corrected script's base run, which shows the same: export 500, exit=1).
+│  - Base, corrected repro.sh: repro-red.log, exit 1. Fix: repro-green.log, exit 0.
+│  - `go test ./server/api/test/ -run TestUpsertMemoReaction` before fix: FAIL, expected InvalidArgument got OK for "" (loop-red.log).
+│  - Length test before the cap: FAIL (got OK). Stored-row export test before the skip: FAIL at validate.go:193.
+│  - After: targeted tests PASS (loop-green.log).
+│  - `go test ./...` exit 0 (full-suite.log). `go test -race ./server/... ./core/...` exit 0. `go vet ./...` exit 0. `go fix -diff ./server/...` exit 0. `git diff --check` clean.
+│  - Not run: golangci-lint (not installed).
+│
+│  ## Open questions
+│  - UNVERIFIED: MySQL/PostgreSQL behaviour (no TestContainers).
+│  - UNVERIFIED: the code comment's "Older releases stored empty types" is inferred from the base accepting them; release tags were not checked.
+│
+│  ## Failed attempts
+│  - Running the original repro.sh against the fix: every response was correct but exit=1, because of the subshell bug above. No fix hypotheses were ruled out; the triage cause was confirmed by the red tests on the first attempt.
+│
+│  ## Next stage must
+│  Verify commit 1c033457b against AC-1..AC-7 of 02-grill, using 03-diagnose/repro.sh (not the 01-triage one) on a fresh server. The PR should lead with the export skip and the 256 cap.
+│
+│  ## Stage output
+│  Loop command: `go test ./server/api/test/ -run 'TestUpsertMemoReaction|TestWriteMemoExportWithStoredEmptyReactionType' -count=1` (live: `B=http://127.0.0.1:8081 bash 03-diagnose/repro.sh` against a fresh server).
+│  - Red on base: loop-red.log (tests), repro-red.log (live).
+│  - Green after fix: loop-green.log, repro-green.log.
+│
+│  Root cause: server/api/reaction_service.go (UpsertMemoReaction, base lines 84-89) passed `request.Reaction.ReactionType` to the store unchecked; core/memoexport/validate.go:191-194 rejects an empty type, so server/api/user_service_memo_export.go's record write failed the export.
+│
+│  Committed change: 1c033457b "fix(api): reject blank and over-long reaction types", 5 files, +130. Not pushed.
+│  '''
+│  open(H+'/handoff.md','w').write(doc)
+│  EOF
+│  sed -i 's|^- Base, original 01-triage script:.*\n||; /^- Base, original 01-triage script:/c\- Base, original 01-triage script: export 500, exit 1 (first run; its log file was then overwritten by the corrected script'"'"'s base run).' $H/handoff.md; ls $H)
+│
+│  <result>{"status":"passed","summary":"diagnose passed; committed 1c033457b on the current branch (not pushed). Cause: UpsertMemoReaction stored reactionType unvalidated, while the export validator rejects an empty one (core/memoexport/validate.go:192), failing the whole export. Fix: (1) the handler rejects blank (strings.TrimSpace) and over-256-character types with InvalidArgument, covering Connect, REST and MCP; (2) export skips already-stored \"\" reactions with a warning, leaving rows in place; (3) Unreleased amendment in docs/design/memos-export-format.md; 3 new tests. Live repro red on base (export 500, exit 1), green on fix (400s, export 200, exit 0). go test ./..., go test -race ./server/... ./core/..., go vet ./..., go fix -diff ./server/... all pass; golangci-lint not installed; MySQL/PostgreSQL not exercised. Triage's repro.sh could never exit 0 (status variable set in a pipeline subshell); a corrected copy is in 03-diagnose/repro.sh. Two defaults no source mandates, for the human reviewer: the export skip and the 256 cap.","findings":[]}</result>
+│
+●  [builder] Agent stopped
+│
+●  [builder] Capturing session
+│
+◇  Collecting commits
+│
+[2K[1A[2K[1A[2K[1A[2K[G│
+◆  Collecting commits
+│
+◆  [builder] Agent signaled completion after 1 iteration(s).
+│
+◆  Run complete: agent finished after 1 iteration(s).
+│
+│  Context window: 81k
+┌   verifier 
+│
+◇  Sandcastle Run ───────────────────────╮
+│                                        │
+│  Agent: verifier                       │
+│  Sandbox: docker                       │
+│  Max iterations: 1                     │
+│  Branch: factory-verify-1798468522130  │
+│                                        │
+├────────────────────────────────────────╯
+│
+●  [verifier] Iteration 1/1
+│
+◇  Setting up sandbox
+│
+[2K[1A[2K[1A[2K[G[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G│
+◆  Setting up sandbox
+│
+│  mkdir -p '/home/agent/.claude' '/home/agent/.claude/skills' && chown 501:20 '/home/agent/.claude' '/home/agent/.claude/skills'
+│  git config --global --add safe.directory '*' && go mod download && export COREPACK_ENABLE_DOWNLOAD_PROMPT=0 && corepack enable --install-directory /opt/mise-data/shims && cd web && pnpm install --frozen-lockfile
+│
+◆  [verifier] Agent started
+│
+◇  Bash(cd /home/agent/workspace; git rev-parse HEAD; git status --short; git log --oneline -2; git diff ee752457a..1c033457b; H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6856/repo/.factory-output/32abbca8-7386-4d75-affc-aa15efdc80b4/handoff; cat $H/03-diagnose/repro.sh; ls $H/*)
+│
+◇  Bash(cd /home/agent/workspace; H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6856/repo/.factory-output/32abbca8-7386-4d75-affc-aa15efdc80b4/handoff/04-verify
+│  (go test ./... > $H/full-suite.log 2>&1; echo "exit=$?" >> $H/full-suite.log
+│  go test -count=1 -race ./server/... ./core/... > $H/race.log 2>&1; echo "exit=$?" >> $H/race.log
+│  go vet ./... > $H/vet.log 2>&1; echo "exit=$?" >> $H/vet.log
+│  go fix -diff ./... > $H/gofix.log 2>&1; echo "exit=$?" >> $H/gofix.log
+│  git diff --check ee752457a 1c033457b > $H/diffcheck.log 2>&1; echo "exit=$?" >> $H/diffcheck.log
+│  gofmt -l server > $H/gofmt.log 2>&1; echo "exit=$?" >> $H/gofmt.log)
+│  tail -n 40 $H/full-suite.log; tail -n 15 $H/race.log; tail -n 8 $H/vet.log $H/gofix.log $H/diffcheck.log $H/gofmt.log)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 160,215p core/memoexport/validate.go; rg -n "UpsertReaction|memoexport\.(New|Reaction)" -g '*.go' -g '!*_test.go' -g '!proto/**'; sed -n 160,240p server/api/user_service_memo_export.go; rg -n -i reaction server/mcp/*.go | head -20; rg -n -B2 -A8 "UpsertMemoReaction" proto/api/memo_service.proto | head -30)
+│
+◇  Bash(cd /home/agent/workspace; H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6856/repo/.factory-output/32abbca8-7386-4d75-affc-aa15efdc80b4/handoff/04-verify
+│  git worktree add --detach /tmp/base ee752457a >/dev/null 2>&1; echo $?
+│  (cd /tmp/base && go build -buildvcs=true -o /tmp/memos-base ./cmd/memos); go build -buildvcs=true -o /tmp/memos-cand ./cmd/memos; echo build $?
+│  cp server/api/test/{reaction_service_test.go,memo_export_test.go} /tmp/base/server/api/test/
+│  (cd /tmp/base && go test -count=1 ./server/api/test/ -run 'TestUpsertMemoReaction|TestWriteMemoExportWithStoredEmptyReactionType' > $H/tests-on-base.log 2>&1; echo "exit=$?" >> $H/tests-on-base.log); grep -E "FAIL|^--- |exit=" $H/tests-on-base.log
+│  git worktree remove --force /tmp/base
+│
+│  cat > /tmp/probe.sh <<'EOF'
+│  #!/usr/bin/env bash
+│  # Upgrade probe: seed bad rows with the base binary, then check them on the candidate.
+│  H=$1; B=http://127.0.0.1:8181; J='Content-Type: application/json'; D=$(mktemp -d); W=$(mktemp -d)
+│  start(){ $1 --port 8181 --data $D > $H/$2 2>&1 & PID=$!; for i in $(seq 60); do curl -s -o /dev/null $B/healthz && break; sleep 0.5; done; }
+│  stop(){ kill $PID; wait $PID 2>/dev/null; }
+│  PW=$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')
+│  signup(){ curl -s -o /dev/null -X POST $B/api/users -H "$J" -d "{\"username\":\"$1\",\"password\":\"$PW\"}"; curl -s -X POST $B/api/auth/signin -H "$J" -d "{\"passwordCredentials\":{\"username\":\"$1\",\"password\":\"$PW\"}}" | jq -r .accessToken; }
+│  req(){ curl -s -o $W/r -w '%{http_code}' -H "$J" -H "Authorization: Bearer $1" "${@:2}"; }
+│  react(){ echo "$1: $(req $2 -X POST $B/api/$M/reactions --data-binary "$3") $(head -c 160 $W/r)"; }
+│  exp(){ echo "export($1): $(req $T -o $W/e $B/file/users/admin/export)"; }
+│  records(){ mkdir -p $W/x; (cd $W/x && rm -rf ./* && (unzip -oq ../e 2>/dev/null || tar xf ../e)); ls -R $W/x | head; cat $W/x/memos*.jsonl $W/x/*.ndjson 2>/dev/null; }
+│  echo "== base"; start /tmp/memos-base server-base.log
+│  T=$(signup admin); U=$(signup other)
+│  req $T -X POST $B/api/memos -d '{"content":"hi","visibility":"PUBLIC"}' >/dev/null; M=$(jq -r .name $W/r)
+│  react base-empty-by-other $U '{"reaction":{"reactionType":""}}'
+│  react base-thumbs $U '{"reaction":{"reactionType":"👍"}}'
+│  exp base; stop
+│  echo "== candidate, same data"; start /tmp/memos-cand server-cand.log
+│  exp upgraded; records
+│  echo "rows: $(req $T $B/api/$M/reactions) $(jq -c '[.reactions[].reactionType]' $W/r)"
+│  react omitted $T '{"reaction":{}}'
+│  react empty $T '{"reaction":{"reactionType":""}}'
+│  react spaces $T '{"reaction":{"reactionType":"   "}}'
+│  for n in 256 257 100000; do python3 -I -c "import json;print(json.dumps({'reaction':{'reactionType':'é'*$n}}))" > $W/p; react len$n $T @$W/p | cut -c1-90; done
+│  react flag $T '{"reaction":{"reactionType":"🇯🇵"}}'
+│  react nul $T '{"reaction":{"reactionType":"\u0000"}}'
+│  react zwsp $T '{"reaction":{"reactionType":"\u200b"}}'
+│  echo "unauth-empty: $(curl -s -o $W/r -w '%{http_code}' -X POST $B/api/$M/reactions -H "$J" -d '{"reaction":{"reactionType":""}}')"
+│  echo "connect-empty: $(req $T -X POST $B/memos.api.MemoService/UpsertMemoReaction -d "{\"parent\":\"$M\",\"reaction\":{\"reactionType\":\"\"}}") $(cat $W/r)"
+│  echo "mcp-empty: $(req $T -X POST $B/mcp -H 'Accept: application/json, text/event-stream' -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"memo_upsert_memo_reaction\",\"arguments\":{\"memo\":\"${M#memos/}\",\"reaction\":{\"reactionType\":\"\"}}}}") $(head -c 300 $W/r)"
+│  echo "rows: $(req $T $B/api/$M/reactions) $(jq -c '[.reactions[].reactionType|.[0:12]]' $W/r)"
+│  exp final; records | cut -c1-600
+│  stop; grep -E "omitting reaction|reaction requires" $H/server-base.log $H/server-cand.log | cut -c1-220
+│  EOF
+│  bash /tmp/probe.sh $H 2>&1 | tee $H/probe.log)
+│
+◇  Bash(H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6856/repo/.factory-output/32abbca8-7386-4d75-affc-aa15efdc80b4/handoff/04-verify
+│  sed -i 's|^exp(){.*|exp(){ echo "export($1): $(req $T $B/file/users/admin/export)"; cp $W/r $W/e; }|; s|^records(){.*|records(){ python3 -I -c "import sys,zipfile,tarfile,io,json\np=sys.argv[1]\nif zipfile.is_zipfile(p):\n z=zipfile.ZipFile(p); items=[(n,z.read(n)) for n in z.namelist()]\nelse:\n t=tarfile.open(p); items=[(m.name,t.extractfile(m).read()) for m in t if m.isfile()]\nfor n,b in items: print(n, b.decode()[:900])" $W/e; }|; s|records \| cut -c1-600|records|; s|"arguments\\":{\\"memo\\":\\"${M#memos/}\\",|"arguments\\":{\\"memo\\":\\"${M#memos/}\\",\\"body\\":{},|' /tmp/probe.sh
+│  sed -i 's|\\"body\\":{},\\"reaction\\":{\\"reactionType\\":\\"\\"}}|\\"body\\":{\\"reaction\\":{\\"reactionType\\":\\"\\"}}}|' /tmp/probe.sh
+│  grep -n "mcp-empty\|^records\|^exp" /tmp/probe.sh; bash /tmp/probe.sh $H > $H/probe.log 2>&1; cat $H/probe.log; cp /tmp/probe.sh $H/probe.sh
+│  cd /home/agent/workspace
+│  B=http://127.0.0.1:8182; go run -buildvcs=true ./cmd/memos --port 8182 --data $(mktemp -d) > $H/server-repro.log 2>&1 & 
+│  for i in $(seq 120); do curl -sf -o /dev/null $B/healthz && break; sleep 1; done
+│  cd $(mktemp -d) && B=$B bash $H/../03-diagnose/repro.sh > $H/repro.log 2>&1; echo "exit=$?" >> $H/repro.log; cat $H/repro.log | cut -c1-200; pkill -f 'port 8182'; cd /home/agent/workspace; git status --short)
+│
+◇  Bash(H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6856/repo/.factory-output/32abbca8-7386-4d75-affc-aa15efdc80b4/handoff/04-verify
+│  S="verify passed: commit 1c033457b meets AC-1..AC-7; no defects. go test ./... (exit 0), go test -race ./server/... ./core/..., go vet, go fix -diff, gofmt and diff --check are all clean. The 3 new tests fail on base ee752457a and pass on the candidate. Live upgrade probe (SQLite): base binary stores an empty reaction by another user and export returns 500; the candidate on the same data returns 200, omits only that reaction, keeps 👍 and leaves the row. Empty, omitted, spaces, 257 and 100,000 characters are refused (REST 400, Connect invalid_argument, MCP tool error); 256 multi-byte characters and flag emoji are accepted. Not verified: golangci-lint (not installed), MySQL/PostgreSQL. Note, not a defect against the brief: NUL-only and zero-width-space types are still accepted and export fine on SQLite (PostgreSQL would probably reject NUL; UNVERIFIED). For the human reviewer: the export skip and the 256 cap are defaults no source mandates."
+│  cat > $H/handoff.md <<EOF
+│  # verify handoff
+│  Status: passed: all seven acceptance criteria met on 1c033457b; no defects
+│
+│  ## Summary
+│  $S
+│
+│  ## Intent
+│  Independently confirm that an empty reaction type is refused with a 4xx and can no longer break a user's memo export, including where such a row is already stored.
+│
+│  ## Decisions
+│  | decision | source | how to reverse | cost to reverse |
+│  |---|---|---|---|
+│  | Verdict passed | criteria table below | rerun probe.sh | low |
+│  | Judged against 02-grill: "AC-1: upsert with an empty or omitted \`reactionType\` returns InvalidArgument (REST 400) and stores nothing." through AC-7 | 02-grill handoff | n/a | low |
+│  | NUL-only and zero-width types are a note, not a finding | 02-grill: "Blank = \`strings.TrimSpace(x) == \"\"\`"; both export successfully here | add a check in the handler | low |
+│  | Added an upgrade probe (base binary seeds, candidate reads the same data) | exercises AC-6 without a store-level test double | n/a | low |
+│
+│  Used 03-diagnose/repro.sh: "a corrected copy is in 03-diagnose/repro.sh".
+│
+│  ## Constraints
+│  No source, test or criteria edits. The base worktree /tmp/base was temporary and removed; the new tests were copied only into it.
+│
+│  ## Files
+│  Read: server/api/reaction_service.go:72-78; server/api/user_service_memo_export.go:210-215; core/memoexport/validate.go:191-195; docs/design/memos-export-format.md:372-379; server/api/test/{reaction_service_test.go,memo_export_test.go} (diff). Modified: none.
+│
+│  ## Evidence
+│  All logs are in this directory.
+│  | command | exit | result |
+│  |---|---|---|
+│  | \`go test ./...\` | 0 | $(grep -c '^ok' $H/full-suite.log) packages ok, $(grep -c '^FAIL' $H/full-suite.log) FAIL (full-suite.log) |
+│  | \`go test -count=1 -race ./server/... ./core/...\` | 0 | $(grep -c '^ok' $H/race.log) packages ok, $(grep -c '^FAIL' $H/race.log) FAIL (race.log) |
+│  | \`go vet ./...\` | 0 | clean (vet.log) |
+│  | \`go fix -diff ./...\` | 0 | no diff (gofix.log) |
+│  | \`git diff --check ee752457a 1c033457b\` | 0 | clean (diffcheck.log) |
+│  | \`gofmt -l server\` | 0 | no files (gofmt.log) |
+│  | \`go test ./server/api/test/ -run 'TestUpsertMemoReaction\|TestWriteMemoExportWithStoredEmptyReactionType'\` on base with the new tests | 1 | the 3 new tests FAIL, as expected (tests-on-base.log) |
+│  | \`bash probe.sh <this dir>\` | - | probe.log, server-base.log, server-cand.log |
+│  | \`B=http://127.0.0.1:8182 bash ../03-diagnose/repro.sh\`, fresh server | 0 | repro.log |
+│
+│  \`git status --short\` after all runs: clean. golangci-lint: not installed, not run.
+│
+│  ## Open questions
+│  - UNVERIFIED: MySQL/PostgreSQL behaviour (no TestContainers).
+│  - UNVERIFIED: PostgreSQL likely rejects a NUL character in text, which would surface as a 500 on the reaction call. This path is unchanged by the candidate.
+│
+│  ## Failed attempts
+│  First probe run had two script errors (export body written to the wrong file; MCP arguments lacked \`body\`). Both fixed and the whole probe rerun; probe.log is the second run.
+│
+│  ## Next stage must
+│  Carry the two unmandated defaults (export skip, 256 cap) to the top of the draft PR, and state that golangci-lint and MySQL/PostgreSQL were not run.
+│
+│  ## Stage output
+│  **Verdict: passed.** Candidate 1c033457b4e2da05d4a0eb2b841f630340e33e6e, base ee752457a.
+│
+│  | AC | result | probe | expected / observed |
+│  |---|---|---|---|
+│  | 1 empty or omitted refused, nothing stored | pass | probe.sh, new test | 400 / 400 "reaction type is required"; no new row. Connect invalid_argument, MCP isError "400 Bad Request", unauthenticated 401 |
+│  | 2 whitespace-only refused | pass | probe.sh, new test | 400 / 400 |
+│  | 3 257 refused, 256 multi-byte accepted | pass | probe.sh (é x 256/257/100000) | 400, 200 / same |
+│  | 4 emoji and short text stored unchanged | pass | TestUpsertMemoReactionLimitsTypeLength; flag live | accepted unchanged / same |
+│  | 5 export succeeds after refused call | pass | probe.sh, repro.sh | 200 / 200 |
+│  | 6 stored empty row (another user's) omitted, row kept | pass | upgrade probe | base export 500; candidate 200, record has 👍 only, listing still shows "" and 👍, WARN logged |
+│  | 7 amendment present | pass | git diff | dated "2026-12-28 (Unreleased)", appended; frozen body untouched |
+│
+│  Defects: none.
+│  EOF
+│  echo "$S" | wc -c)
+│
+│  Verification passed and the handoff is written; I'm returning the result now.
+│
+│  <result>{"status":"passed","summary":"verify passed: commit 1c033457b meets AC-1..AC-7; no defects. go test ./... (exit 0), go test -race ./server/... ./core/..., go vet, go fix -diff, gofmt and diff --check are all clean. The 3 new tests fail on base ee752457a and pass on the candidate. Live upgrade probe (SQLite): base binary stores an empty reaction by another user and export returns 500; the candidate on the same data returns 200, omits only that reaction, keeps 👍 and leaves the row. Empty, omitted, spaces, 257 and 100,000 characters are refused (REST 400, Connect invalid_argument, MCP tool error); 256 multi-byte characters and flag emoji are accepted. Not verified: golangci-lint (not installed), MySQL/PostgreSQL. Note, not a defect against the brief: NUL-only and zero-width-space types are still accepted and export fine on SQLite (PostgreSQL would probably reject NUL; UNVERIFIED). For the human reviewer: the export skip and the 256 cap are defaults no source mandates.","findings":[]}</result>
+│
+●  [verifier] Agent stopped
+│
+●  [verifier] Capturing session
+│
+◇  Collecting commits
+│
+[2K[1A[2K[1A[2K[1A[2K[G│
+◆  Collecting commits
+│
+◆  [verifier] Agent signaled completion after 1 iteration(s).
+│
+◆  Run complete: agent finished after 1 iteration(s).
+│
+│  Context window: 72k
+┌   reviewer 
+│
+◇  Sandcastle Run ───────────────────────╮
+│                                        │
+│  Agent: reviewer                       │
+│  Sandbox: docker                       │
+│  Max iterations: 1                     │
+│  Branch: factory-review-1798469054325  │
+│                                        │
+├────────────────────────────────────────╯
+│
+●  [reviewer] Iteration 1/1
+│
+◇  Setting up sandbox
+│
+[2K[1A[2K[1A[2K[G[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G│
+◆  Setting up sandbox
+│
+│  mkdir -p '/home/agent/.claude' '/home/agent/.claude/skills' && chown 501:20 '/home/agent/.claude' '/home/agent/.claude/skills'
+│  git config --global --add safe.directory '*' && go mod download && export COREPACK_ENABLE_DOWNLOAD_PROMPT=0 && corepack enable --install-directory /opt/mise-data/shims && cd web && pnpm install --frozen-lockfile
+│
+◆  [reviewer] Agent started
+│
+◇  Bash(cd /home/agent/workspace; git rev-parse HEAD; git status --short; git diff --stat ee752457a..HEAD; git diff ee752457a..HEAD)
+│
+◇  Bash(cd /home/agent/workspace; cat server/api/reaction_service.go; sed -n 120,260p server/api/user_service_memo_export.go; sed -n 60,100p core/memoexport/validate.go; sed -n 160,215p core/memoexport/validate.go; sed -n 295,385p docs/design/memos-export-format.md)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 1,110p proto/api/CHANGELOG.md; rg -n -B8 'string reaction_type' proto/api/memo_service.proto; rg -n 'UpsertReaction\(|memoexport\.Reaction\{|UpsertMemoReaction\(' --glob '!**/*_test.go' --glob '!proto/gen/**' --glob '!web/src/types/**'; rg -n 'reactionType|upsertMemoReaction' web/src --glob '!types/**' | head -30; rg -n 'reaction_type' store/migration/*/LATEST.sql; rg -n 'reactions?\b' -i docs/design/memos-export-format.md | head -30; rg -n 'InvalidArgument' server/api/memo_service.go | head)
+│
+◇  Bash(cd /home/agent/workspace; ls .factory-output 2>/dev/null; go test -count=1 ./server/api/test/ -run 'Reaction|MemoExport' 2>&1 | tail -15; go test -count=1 ./core/memoexport/ ./server/mcp/ 2>&1 | tail; go vet ./server/api/... ; gofmt -l server; git diff --check ee752457a..HEAD; git log -1 --format=%B; git status --short)
+│
+◇  Bash(cd /home/agent/workspace; git tag --merged ee752457a --sort=-creatordate | head -4; t=$(git tag --merged ee752457a --sort=-creatordate | grep -v rc | head -1); echo "T=$t"; git grep -n -A6 'func (s \*APIService) UpsertMemoReaction' $t -- server | head -30; sed -n 40,46p server/api/user_service.go; rg -n '"eyes"' server/api/test/memo_service_test.go | head -3; grep -n '40[01]\|refused\|400' /Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6856/repo/.factory-output/32abbca8-7386-4d75-affc-aa15efdc80b4/handoff/04-verify/probe.log | head -20; grep -n '^## \|^### ' proto/api/CHANGELOG.md | head -5)
+│
+◇  Bash(d=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6856/repo/.factory-output/32abbca8-7386-4d75-affc-aa15efdc80b4/handoff/05-review; cat > $d/handoff.md <<'EOF'
+│  # review handoff
+│  Status: failed: one medium Standards finding (missing API changelog entry); code and Spec axis are sound
+│
+│  ## Summary
+│  review failed on one blocking Standards finding, for repair: commit 1c033457b makes UpsertMemoReaction reject input it used to accept (blank, or over 256 characters) but adds no entry to proto/api/CHANGELOG.md, which requires behaviour breaks to be recorded (CHANGELOG.md:3-5, AGENTS.md "Record every allowed break"). Fix: one bullet under "## Unreleased" > "### Breaking"; no code change. Spec axis: AC-1..AC-7 met, no missing or out-of-scope behaviour, no blocking findings; I agree with every logged decision, including the two unmandated defaults (export skip, 256 cap). Re-ran targeted tests (server/api/test Reaction|MemoExport, core/memoexport, server/mcp), go vet ./server/api/..., gofmt, diff --check: all clean. Not run: full suite (verify ran it on this SHA), golangci-lint (not installed), MySQL/PostgreSQL.
+│
+│  ## Intent
+│  Review cold, on two separate axes, the candidate meant to refuse an empty reaction type and keep memo export working, including where such a row is already stored.
+│
+│  ## Decisions
+│  | decision | reason | rejected |
+│  |---|---|---|
+│  | Fixed point ee752457a, candidate 1c033457b (5 files, +130) | stage input "Base" | candidate parent (not needed) |
+│  | Missing changelog entry is medium and blocking | a written repo rule: CHANGELOG.md "Record schema, REST route, and behavior breaks here"; AGENTS.md "Record every allowed break in `proto/api/CHANGELOG.md`". Sibling new-rejection entries exist (CreatePersonalAccessToken, UpdateIdentityProvider) | nit: the rule is explicit and the draft PR would ship a silent break |
+│  | Not a `blocked` gate question | refusing empty is the issue's requirement; the cap is offered by the issue ("optionally cap its length") and is reversible | asking a maintainer |
+│  | Full suite not re-run | 04-verify: "`go test ./...` \| 0 \| 51 packages ok" on this SHA | repeating it |
+│
+│  ## Constraints
+│  Repair touches proto/api/CHANGELOG.md only; no code, proto, schema or generated-file change.
+│
+│  ## Files
+│  Read only; none modified.
+│  - server/api/reaction_service.go:20-21,72-78 constant and checks
+│  - server/api/user_service_memo_export.go:210-215 skip
+│  - core/memoexport/validate.go:191-194 reaction rule
+│  - server/api/test/{reaction_service_test.go,memo_export_test.go} new tests
+│  - docs/design/memos-export-format.md:373-379 amendment
+│  - proto/api/CHANGELOG.md:1-110 rule and Unreleased section
+│  - proto/api/memo_service.proto:595-596 field comment
+│
+│  ## Evidence
+│  | check | result |
+│  |---|---|
+│  | `git status --short` | clean |
+│  | `go test -count=1 ./server/api/test/ -run 'Reaction\|MemoExport'` | ok |
+│  | `go test -count=1 ./core/memoexport/ ./server/mcp/` | ok, ok |
+│  | `go vet ./server/api/...`, `gofmt -l server`, `git diff --check ee752457a..HEAD` | no output |
+│  | `rg 'UpsertReaction\('` | only non-test store caller outside store/ is the handler (reaction_service.go:96) |
+│  | 04-verify/probe.log | empty, omitted, spaces: 400; 257 and 100,000: 400; Connect invalid_argument; MCP isError |
+│  Tests-red-on-base was not repeated; relied on 04-verify/tests-on-base.log as reported.
+│
+│  ## Open questions
+│  - UNVERIFIED: MySQL/PostgreSQL behaviour.
+│  - UNVERIFIED: the comment "Older releases stored empty types" (user_service_memo_export.go:210): no tags are reachable from the base here; the base code itself accepted them.
+│
+│  ## Failed attempts
+│  The tag lookup to check the "older releases" comment returned no tags.
+│
+│  ## Next stage must
+│  Add the changelog bullet (text below), commit, `git diff --check`. Draft PR still leads with the export skip and the 256 cap, and states golangci-lint and MySQL/PostgreSQL were not run.
+│
+│  ## Stage output
+│
+│  ## Standards
+│  Findings:
+│  1. "medium | proto/api/CHANGELOG.md:30 | UpsertMemoReaction now rejects reaction types it previously accepted (blank, or over 256 characters) with no changelog entry, against the file's rule 'Record schema, REST route, and behavior breaks here' and AGENTS.md 'Record every allowed break' | add under ## Unreleased > ### Breaking: '- `MemoService.UpsertMemoReaction` returns `INVALID_ARGUMENT` for a `reaction_type` that is empty, only whitespace, or longer than 256 characters. Such values were stored before; exports now omit stored empty ones.'"
+│
+│  Otherwise conforms: status.Error/Errorf with codes.InvalidArgument; import grouping; inline check follows server/api blank-check convention; black-box tests in server/api/test/; dated, appended design amendment with the frozen body untouched; no generated, schema or dependency change. Smell baseline: nothing worth raising (the export's `== ""` restates validate.go:192 on purpose, as the location fallback does). Not a finding: the proto field comment (memo_service.proto:595) does not mention the limit; editing it needs buf, which is unavailable.
+│
+│  Verdict: not passing until finding 1 is fixed (one blocking).
+│
+│  ## Spec
+│  No blocking findings. AC-1 to AC-7 are implemented and tested: empty/omitted and whitespace refused before any store write; 257 runes refused and 256 multi-byte accepted; emoji and short text stored unchanged; export succeeds after refusal; stored empty row (another user's) omitted with a warning and left in place; amendment present. The issue's expected behaviour (4xx, export keeps working) is met for Connect, REST and MCP. Scope creep: none beyond the logged defaults. Behaviour to know, not a defect: stored whitespace-only or over-long rows are still exported (the archive allows them), and can be deleted but not re-upserted. NUL-only and zero-width types are accepted, per the brief's TrimSpace definition.
+│
+│  | logged decision | agree? | why |
+│  |---|---|---|
+│  | Category bug; ready-for-agent, no spec (triage) | agree | reproduced; small handler change |
+│  | Path diagnose (grill) | agree | red reproduction existed |
+│  | Export skips stored "" with slog.Warn | agree | without it affected instances stay at 500, contrary to "so the export keeps working"; mirrors the invalid-location omission; deletes nothing |
+│  | Cap 256 runes | agree | issue offers it; equals mysql/LATEST.sql:129 VARCHAR(256) counted in characters; needs the changelog entry |
+│  | Blank = TrimSpace, stored as sent | agree | issue says empty or whitespace-only; matches user_service.go:43; test pins " eyes " unchanged |
+│  | No emoji/allowlist | agree | proto comment says "such as an emoji"; tests use "eyes"; CHANGELOG records the removed configured list |
+│  | Check inline, not core/reaction | agree | one caller |
+│  | Error messages | agree | match sibling wording |
+│  | Corrected repro.sh used instead of triage's | agree | status set in a pipeline subshell would not reach the caller; original left untouched |
+│  | NUL/zero-width a note, not a finding (verify) | agree | outside the brief; export succeeds on SQLite |
+│
+│  Verdict: passed, no blocking findings.
+│
+│  ## Totals
+│  - Standards: 1 finding; worst: medium, missing API changelog entry.
+│  - Spec: 0 findings; worst: none.
+│  EOF)
+│
+│  <result>{"status":"failed","summary":"review failed on one blocking Standards finding, for repair: commit 1c033457b makes UpsertMemoReaction reject input it used to accept (blank, or over 256 characters) but adds no entry to proto/api/CHANGELOG.md, which requires behaviour breaks to be recorded (the file's header, and AGENTS.md \"Record every allowed break\"). The fix is one bullet under \"## Unreleased\" > \"### Breaking\", with no code change.\n\nSpec axis: AC-1..AC-7 are met, with no missing or out-of-scope behaviour and no blocking findings. I agree with every logged decision, including the two defaults no source mandates (the export skip and the 256 cap).\n\nI re-ran the targeted tests (server/api/test Reaction|MemoExport, core/memoexport, server/mcp), go vet ./server/api/..., gofmt and diff --check: all clean. Not run: the full suite (verify ran it on this SHA), golangci-lint (not installed), MySQL/PostgreSQL.\n\nTotals: Standards 1 finding (worst: medium, missing changelog entry); Spec 0 findings.","findings":["medium | proto/api/CHANGELOG.md:30 | Standards: UpsertMemoReaction now rejects reaction types it previously accepted (blank, or over 256 characters) with no changelog entry, against the file's rule 'Record schema, REST route, and behavior breaks here' and AGENTS.md 'Record every allowed break' | Under ## Unreleased > ### Breaking add: '- `MemoService.UpsertMemoReaction` returns `INVALID_ARGUMENT` for a `reaction_type` that is empty, only whitespace, or longer than 256 characters. Such values were stored before; exports now omit stored empty ones.'"]}</result>
+│
+●  [reviewer] Agent stopped
+│
+●  [reviewer] Capturing session
+│
+◇  Collecting commits
+│
+[2K[1A[2K[1A[2K[1A[2K[G│
+◆  Collecting commits
+│
+◆  [reviewer] Agent signaled completion after 1 iteration(s).
+│
+◆  Run complete: agent finished after 1 iteration(s).
+│
+│  Context window: 81k
+┌   builder 
+│
+◇  Sandcastle Run ───────────────────────╮
+│                                        │
+│  Agent: builder                        │
+│  Sandbox: docker                       │
+│  Max iterations: 1                     │
+│  Branch: factory-repair-1798469263422  │
+│                                        │
+├────────────────────────────────────────╯
+│
+●  [builder] Iteration 1/1
+│
+◇  Setting up sandbox
+│
+[2K[1A[2K[1A[2K[G[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G│
+◆  Setting up sandbox
+│
+│  mkdir -p '/home/agent/.claude' '/home/agent/.claude/skills' && chown 501:20 '/home/agent/.claude' '/home/agent/.claude/skills'
+│  git config --global --add safe.directory '*' && go mod download && export COREPACK_ENABLE_DOWNLOAD_PROMPT=0 && corepack enable --install-directory /opt/mise-data/shims && cd web && pnpm install --frozen-lockfile
+│
+●  [builder] Resuming session
+│
+◆  [builder] Agent started
+│
+│  **Ticket: "A reaction with an empty type is accepted and then every memo export of that user fails with 500"** (repair stage). I'll check the finding against the changelog before editing.
+│
+◇  Bash(cd /home/agent/workspace; git status --short; git log --oneline -1; rg -c 'UpsertMemoReaction' proto/api/CHANGELOG.md; sed -n 1,75p proto/api/CHANGELOG.md)
+│
+◇  Bash(cd /home/agent/workspace; rg -n 'UpsertMemoReaction|^## |^### ' proto/api/CHANGELOG.md | head -20)
+│
+◇  Bash(cd /home/agent/workspace; python3 -I - <<'EOF'
+│  p='proto/api/CHANGELOG.md'
+│  s=open(p).read()
+│  assert s.count('\n\n## 26.10.0\n')==1
+│  s=s.replace('\n\n## 26.10.0\n','''
+│  - `MemoService.UpsertMemoReaction` returns `INVALID_ARGUMENT` for a `reaction_type` that is empty, only whitespace,
+│    or longer than 256 characters. Such values were stored before; exports now omit stored empty ones.
+│
+│  ## 26.10.0
+│  ''')
+│  open(p,'w').write(s)
+│  EOF
+│  git diff; git diff --check; echo check=$?
+│  git commit -qam 'docs(api): record the reaction type rejection in the API changelog
+│
+│  Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>'; git diff --check HEAD~1 HEAD; echo check=$?; git rev-parse HEAD; git show --stat HEAD | tail -3; git status --short)
+│
+◇  Bash(H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6856/repo/.factory-output/32abbca8-7386-4d75-affc-aa15efdc80b4/handoff/06-repair; mkdir -p $H
+│  cat > $H/handoff.md <<'EOF'
+│  # repair handoff
+│  Status: passed: the one review finding is fixed and committed (9f0b618c8)
+│
+│  ## Summary
+│  repair passed: added the missing bullet to proto/api/CHANGELOG.md under "## Unreleased" > "### Breaking" for the new UpsertMemoReaction INVALID_ARGUMENT rejection; committed as 9f0b618c89955ad5881dd483f95f21094cf826e2 on top of 1c033457b (not pushed). Docs only, 2 lines; no code change. git diff --check is clean. No tests were re-run, as no code changed; verify's and review's results on 1c033457b still describe the code. Still not run: golangci-lint (not installed), MySQL/PostgreSQL. For the human reviewer: the export skip and the 256-character cap are defaults no source mandates.
+│
+│  ## Intent
+│  Record the behaviour break in the API changelog, as the review finding and the repo rule require, without changing anything else.
+│
+│  ## Decisions
+│  | decision | source | how to reverse | cost to reverse |
+│  |---|---|---|---|
+│  | Finding accepted as valid | 05-review: "adds no entry to proto/api/CHANGELOG.md"; CHANGELOG.md "Record schema, REST route, and behavior breaks here" | revert 9f0b618c8 | low |
+│  | Bullet text as given in the stage input, wrapped to the file's line width | stage input | edit the bullet | low |
+│  | Placed at the end of the real Unreleased > Breaking list, not the example block near the top | the first "## Unreleased" (line 15) is inside the header's code fence | move the bullet | low |
+│
+│  ## Constraints
+│  No code, proto, schema or generated-file change.
+│
+│  ## Files
+│  Modified: proto/api/CHANGELOG.md:108-109 (new bullet).
+│
+│  ## Evidence
+│  - Before the edit, `rg UpsertMemoReaction proto/api/CHANGELOG.md`: one hit, under 26.10.0, unrelated (request field rename). Finding confirmed.
+│  - `git diff --check` (working tree) exit 0; `git diff --check HEAD~1 HEAD` exit 0.
+│  - `git show --stat HEAD`: 1 file, 2 insertions. `git status --short`: clean.
+│
+│  ## Open questions
+│  - UNVERIFIED: "Such values were stored before" was observed on SQLite; on MySQL an over-256 value may have been refused or truncated by the column.
+│
+│  ## Failed attempts
+│  None.
+│
+│  ## Next stage must
+│  Check the bullet. The draft PR leads with the export skip and the 256 cap, and states golangci-lint and MySQL/PostgreSQL were not run.
+│
+│  ## Stage output
+│  | finding | outcome |
+│  |---|---|
+│  | "medium \| proto/api/CHANGELOG.md:30 \| Standards: UpsertMemoReaction now rejects reaction types it previously accepted (blank, or over 256 characters) with no changelog entry ..." | fixed: proto/api/CHANGELOG.md:108-109; `git diff --check` passes |
+│
+│  New candidate commit: 9f0b618c89955ad5881dd483f95f21094cf826e2.
+│  EOF)
+│
+│  <result>{"status":"passed","summary":"repair passed: added the missing bullet to proto/api/CHANGELOG.md under \"## Unreleased\" > \"### Breaking\" for the new UpsertMemoReaction INVALID_ARGUMENT rejection; committed as 9f0b618c89955ad5881dd483f95f21094cf826e2 on top of 1c033457b (not pushed). Docs only, 2 lines; no code change. git diff --check is clean. No tests were re-run, as no code changed; verify's and review's results on 1c033457b still describe the code. Still not run: golangci-lint (not installed), MySQL/PostgreSQL. For the human reviewer: the export skip and the 256-character cap are defaults no source mandates.","findings":[]}</result>
+│
+●  [builder] Agent stopped
+│
+●  [builder] Capturing session
+│
+◇  Collecting commits
+│
+[2K[1A[2K[1A[2K[1A[2K[G│
+◆  Collecting commits
+│
+◆  [builder] Agent signaled completion after 1 iteration(s).
+│
+◆  Run complete: agent finished after 1 iteration(s).
+│
+│  Context window: 117k
+┌   verifier 
+│
+◇  Sandcastle Run ───────────────────────╮
+│                                        │
+│  Agent: verifier                       │
+│  Sandbox: docker                       │
+│  Max iterations: 1                     │
+│  Branch: factory-verify-1798469329341  │
+│                                        │
+├────────────────────────────────────────╯
+│
+●  [verifier] Iteration 1/1
+│
+◇  Setting up sandbox
+│
+[2K[1A[2K[1A[2K[G[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G│
+◆  Setting up sandbox
+│
+│  mkdir -p '/home/agent/.claude' '/home/agent/.claude/skills' && chown 501:20 '/home/agent/.claude' '/home/agent/.claude/skills'
+│  git config --global --add safe.directory '*' && go mod download && export COREPACK_ENABLE_DOWNLOAD_PROMPT=0 && corepack enable --install-directory /opt/mise-data/shims && cd web && pnpm install --frozen-lockfile
+│
+●  [verifier] Resuming session
+│
+◆  [verifier] Agent started
+│
+◇  Bash(cd /home/agent/workspace; H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6856/repo/.factory-output/32abbca8-7386-4d75-affc-aa15efdc80b4/handoff/07-verify
+│  git rev-parse HEAD; git status --short; git diff --stat 1c033457b HEAD; git diff 1c033457b HEAD; sed -n 1,35p proto/api/CHANGELOG.md; grep -n "^## \|^### " proto/api/CHANGELOG.md | head -12
+│  run(){ n=$1; shift; "$@" > $H/$n.log 2>&1; e=$?; echo "exit=$e" >> $H/$n.log; echo "$n exit=$e ok=$(grep -c '^ok' $H/$n.log) FAIL=$(grep -c '^FAIL' $H/$n.log)"; }
+│  run full-suite go test -count=1 ./...
+│  run race go test -count=1 -race ./server/... ./core/...
+│  run vet go vet ./...
+│  run gofix go fix -diff ./...
+│  run diffcheck git diff --check ee752457a HEAD
+│  run gofmt gofmt -l server)
+│
+◇  Bash(cd /home/agent/workspace; B=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6856/repo/.factory-output/32abbca8-7386-4d75-affc-aa15efdc80b4/handoff; H=$B/07-verify
+│  go build -buildvcs=true -o /tmp/memos-cand ./cmd/memos && { [ -x /tmp/memos-base ] || { git worktree add --detach /tmp/base ee752457a >/dev/null && (cd /tmp/base && go build -buildvcs=true -o /tmp/memos-base ./cmd/memos); git worktree remove --force /tmp/base; }; }
+│  bash $B/04-verify/probe.sh $H > $H/probe.log 2>&1; echo probe exit=$?; cut -c1-220 $H/probe.log; git status --short; git worktree list)
+│
+◇  Bash(H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6856/repo/.factory-output/32abbca8-7386-4d75-affc-aa15efdc80b4/handoff/07-verify
+│  grep -m1 '^memos/.*\.json' $H/probe.log | grep -o '"reactions".*'
+│  S="verify passed: candidate 9f0b618c8 meets AC-1..AC-7 and the review finding is fixed; no defects. The only change since 1c033457b is a 2-line bullet in proto/api/CHANGELOG.md, under the real Unreleased > Breaking list, and it matches observed behaviour. Re-run on 9f0b618c8: go test ./... (51 ok, 0 fail), go test -race ./server/... ./core/... (18 ok), go vet, go fix -diff, gofmt, diff --check, all exit 0. Live upgrade probe (SQLite): the base binary stores an empty reaction and export returns 500; the candidate on the same data returns 200, omits only that reaction and leaves the row. Empty, omitted, spaces, 257 and 100,000 characters are refused (REST, Connect, MCP for empty); 256 multi-byte and emoji are accepted. Not run: golangci-lint (not installed), MySQL/PostgreSQL. NUL-only and zero-width types are still accepted, outside the brief. For the human reviewer: the export skip and the 256 cap are defaults no source mandates."
+│  cat > $H/handoff.md <<EOF
+│  # verify handoff
+│  Status: passed: 9f0b618c8 meets AC-1..AC-7 and the changelog finding is fixed; no defects
+│
+│  ## Summary
+│  $S
+│
+│  ## Intent
+│  Independently confirm the repaired candidate: an empty reaction type is refused with a 4xx and cannot break memo export, including where such a row is stored, and the behaviour break is recorded in the API changelog.
+│
+│  ## Decisions
+│  | decision | source | how to reverse | cost to reverse |
+│  |---|---|---|---|
+│  | Verdict passed | criteria table below | rerun the checks | low |
+│  | Re-ran the full suite and live probe although only docs changed | stage rule "Run the full suite once per candidate"; 9f0b618c8 is a new candidate | n/a | low |
+│  | Judged against 02-grill AC-1..AC-7 and 05-review: "adds no entry to proto/api/CHANGELOG.md" | those handoffs | n/a | low |
+│  | Reused 04-verify/probe.sh (my earlier script) | same seams, same expectations | n/a | low |
+│  | NUL-only and zero-width types remain a note | 02-grill: blank is \`strings.TrimSpace(x) == ""\` | add a handler check | low |
+│
+│  ## Constraints
+│  No source, test or criteria edits. The temporary base worktree was removed.
+│
+│  ## Files
+│  Read: proto/api/CHANGELOG.md:1-35,105-113; diff 1c033457b..9f0b618c8. Modified: none.
+│
+│  ## Evidence
+│  Logs are in this directory.
+│  | command | exit | result |
+│  |---|---|---|
+│  | \`go test -count=1 ./...\` | 0 | 51 packages ok, 0 FAIL (full-suite.log) |
+│  | \`go test -count=1 -race ./server/... ./core/...\` | 0 | 18 packages ok, 0 FAIL (race.log) |
+│  | \`go vet ./...\` | 0 | vet.log |
+│  | \`go fix -diff ./...\` | 0 | gofix.log |
+│  | \`git diff --check ee752457a HEAD\` | 0 | diffcheck.log |
+│  | \`gofmt -l server\` | 0 | no files (gofmt.log) |
+│  | \`bash ../04-verify/probe.sh <this dir>\` | 0 | probe.log, server-base.log, server-cand.log |
+│
+│  \`git status --short\`: clean. golangci-lint: not installed, not run. The new tests failing on base was shown in ../04-verify/tests-on-base.log; code and tests are unchanged since, so it was not repeated.
+│
+│  ## Open questions
+│  - UNVERIFIED: MySQL/PostgreSQL behaviour (no TestContainers).
+│  - UNVERIFIED: changelog's "Such values were stored before" holds on SQLite; MySQL may have refused or truncated over-256 values.
+│  - UNVERIFIED: PostgreSQL probably rejects a NUL character; that path is unchanged by the candidate.
+│
+│  ## Failed attempts
+│  None.
+│
+│  ## Next stage must
+│  Draft PR leads with the export skip and the 256 cap, and states that golangci-lint and MySQL/PostgreSQL were not run.
+│
+│  ## Stage output
+│  **Verdict: passed.** Candidate 9f0b618c89955ad5881dd483f95f21094cf826e2, base ee752457a.
+│
+│  | AC / goal | result | probe | observed (expected the same) |
+│  |---|---|---|---|
+│  | 1 empty/omitted refused, nothing stored | pass | probe.sh, tests | REST 400, Connect invalid_argument, MCP isError; no row added; unauthenticated 401 |
+│  | 2 whitespace-only refused | pass | probe.sh, tests | 400 |
+│  | 3 257 refused, 256 multi-byte accepted | pass | probe.sh | 400 / 200; 100,000 also 400 |
+│  | 4 emoji and short text stored unchanged | pass | TestUpsertMemoReactionLimitsTypeLength, probe.sh | accepted unchanged |
+│  | 5 export succeeds after refusal | pass | probe.sh | 200 |
+│  | 6 stored empty row omitted, row kept | pass | upgrade probe | base 500; candidate 200, record omits "", keeps 👍; listing still has both; WARN logged |
+│  | 7 design amendment present | pass | full diff unchanged since 04-verify | present |
+│  | Review finding: changelog entry | pass | git diff, grep of headings | bullet in Unreleased > Breaking, accurate |
+│
+│  Defects: none.
+│  EOF
+│  echo "$S" | wc -c)
+│
+│  <result>{"status":"passed","summary":"verify passed: candidate 9f0b618c8 meets AC-1..AC-7 and the review finding is fixed; no defects. The only change since 1c033457b is a 2-line bullet in proto/api/CHANGELOG.md, under the real Unreleased > Breaking list, and it matches observed behaviour. Re-run on 9f0b618c8: go test ./... (51 ok, 0 fail), go test -race ./server/... ./core/... (18 ok), go vet, go fix -diff, gofmt, diff --check, all exit 0. Live upgrade probe (SQLite): the base binary stores an empty reaction and export returns 500; the candidate on the same data returns 200, omits only that reaction and leaves the row. Empty, omitted, spaces, 257 and 100,000 characters are refused (REST, Connect, MCP for empty); 256 multi-byte and emoji are accepted. Not run: golangci-lint (not installed), MySQL/PostgreSQL. NUL-only and zero-width types are still accepted, outside the brief. For the human reviewer: the export skip and the 256 cap are defaults no source mandates.","findings":[]}</result>
+│
+●  [verifier] Agent stopped
+│
+●  [verifier] Capturing session
+│
+◇  Collecting commits
+│
+[2K[1A[2K[1A[2K[1A[2K[G│
+◆  Collecting commits
+│
+◆  [verifier] Agent signaled completion after 1 iteration(s).
+│
+◆  Run complete: agent finished after 1 iteration(s).
+│
+│  Context window: 111k
+┌   reviewer 
+│
+◇  Sandcastle Run ───────────────────────╮
+│                                        │
+│  Agent: reviewer                       │
+│  Sandbox: docker                       │
+│  Max iterations: 1                     │
+│  Branch: factory-review-1798469905574  │
+│                                        │
+├────────────────────────────────────────╯
+│
+●  [reviewer] Iteration 1/1
+│
+◇  Setting up sandbox
+│
+[2K[1A[2K[1A[2K[G[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G│
+◆  Setting up sandbox
+│
+│  mkdir -p '/home/agent/.claude' '/home/agent/.claude/skills' && chown 501:20 '/home/agent/.claude' '/home/agent/.claude/skills'
+│  git config --global --add safe.directory '*' && go mod download && export COREPACK_ENABLE_DOWNLOAD_PROMPT=0 && corepack enable --install-directory /opt/mise-data/shims && cd web && pnpm install --frozen-lockfile
+│
+●  [reviewer] Resuming session
+│
+◆  [reviewer] Agent started
+│
+◇  Bash(cd /home/agent/workspace; git rev-parse HEAD; git status --short; git diff --stat ee752457a..HEAD; git diff 1c033457b..HEAD; git log -1 --format=%B; rg -n '^## |^### |^```' proto/api/CHANGELOG.md | head -12; git diff --check ee752457a..HEAD; echo "check=$?"; gofmt -l server; go vet ./server/api/...; go test -count=1 ./server/api/test/ -run 'Reaction|MemoExport' 2>&1 | tail -5; go test -count=1 ./core/memoexport/ ./server/mcp/ 2>&1 | tail -5)
+│
+◇  Bash(f=/tmp/claude-501/-home-agent-workspace/85773a58-f072-479b-9c6f-cde726d71ac9/tasks/bnyzrjyec.output; cat $f; sleep 60; echo ---; cat $f; pgrep -af 'go test|\.test' | head)
+│
+◇  Bash(d=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6856/repo/.factory-output/32abbca8-7386-4d75-affc-aa15efdc80b4/handoff/08-review; cat > $d/handoff.md <<'EOF'
+│  # review handoff
+│  Status: passed: 9f0b618c8 has no blocking findings on either axis
+│
+│  ## Summary
+│  review passed: candidate 9f0b618c8 (base ee752457a) has no findings on either axis. My earlier finding is fixed: proto/api/CHANGELOG.md:108-109 records the new UpsertMemoReaction INVALID_ARGUMENT rejection under the real Unreleased > Breaking list. The only change since 1c033457b is that 2-line bullet. Spec: AC-1..AC-7 met; I agree with every logged decision. Re-ran server/api/test (Reaction|MemoExport), core/memoexport, server/mcp, go vet ./server/api/..., gofmt and diff --check: all pass. Full suite not repeated (07-verify passed it on this SHA). Not run: golangci-lint (not installed), MySQL/PostgreSQL. For the human reviewer: the export skip and the 256-character cap are defaults no source mandates.
+│
+│  ## Intent
+│  Re-review the repaired candidate on two separate axes: an empty reaction type is refused, memo export keeps working including with a stored empty row, and the behaviour break is recorded.
+│
+│  ## Decisions
+│  | decision | reason | rejected |
+│  |---|---|---|
+│  | Fixed point ee752457a, candidate 9f0b618c8 (6 files, +132) | stage input "Base" | reviewing only the repair delta |
+│  | Earlier finding closed | 06-repair: "fixed: proto/api/CHANGELOG.md:108-109"; confirmed in the diff | - |
+│  | MySQL wording in the bullet is not a finding | "Such values were stored before" is true on SQLite (observed); behaviour of over-256 values on MySQL is UNVERIFIED, and the stated rejection is correct on every driver | nit asking for per-driver wording |
+│  | Full suite not re-run | 07-verify: "`go test -count=1 ./...` \| 0 \| 51 packages ok" on this SHA | repeating it |
+│
+│  ## Constraints
+│  No further code change needed.
+│
+│  ## Files
+│  Read only; none modified.
+│  - proto/api/CHANGELOG.md:28-30,105-111 new bullet and placement
+│  - Code, tests and design amendment: unchanged since 05-review (diff 1c033457b..HEAD touches only the changelog)
+│
+│  ## Evidence
+│  | check | result |
+│  |---|---|
+│  | `git rev-parse HEAD`, `git status --short` | 9f0b618c8, clean |
+│  | `git diff 1c033457b..HEAD` | changelog only, 2 lines |
+│  | `git diff --check ee752457a..HEAD` | exit 0 |
+│  | `gofmt -l server`, `go vet ./server/api/...` | no output |
+│  | `go test -count=1 ./server/api/test/ -run 'Reaction\|MemoExport'` | ok |
+│  | `go test -count=1 ./core/memoexport/ ./server/mcp/` | ok, ok |
+│
+│  ## Open questions
+│  - UNVERIFIED: MySQL/PostgreSQL behaviour.
+│  - UNVERIFIED: the code comment "Older releases stored empty types" (user_service_memo_export.go:210) was not checked against a release; the base code accepted them.
+│
+│  ## Failed attempts
+│  The combined check command exceeded the 120s foreground limit and finished in the background with exit 0.
+│
+│  ## Next stage must
+│  Draft PR leads with the export skip and the 256 cap, and states that golangci-lint and MySQL/PostgreSQL were not run.
+│
+│  ## Stage output
+│
+│  ## Standards
+│  No findings. The changelog rule (CHANGELOG.md "Record schema, REST route, and behavior breaks here"; AGENTS.md "Record every allowed break") is now met, in the right list (the first "## Unreleased" is the fenced example). Code follows status.Error/Errorf with InvalidArgument, import grouping, black-box tests in server/api/test/, and a dated appended design amendment; no generated, schema or dependency change. Smell baseline: nothing worth raising.
+│
+│  Verdict: passed, no blocking findings.
+│
+│  ## Spec
+│  No findings. AC-1..AC-7 are implemented and tested: empty, omitted and whitespace-only refused before any write; 257 characters refused, 256 multi-byte accepted; emoji and short text stored unchanged; export succeeds after a refusal; a stored empty row is omitted and left in place; amendment present. No scope creep beyond the logged defaults. Behaviour to know: stored whitespace-only or over-long rows are still exported and cannot be re-upserted; NUL-only and zero-width types are accepted, outside the brief.
+│
+│  | logged decision | agree? | why |
+│  |---|---|---|
+│  | Category bug; ready-for-agent, no spec | agree | reproduced; small change |
+│  | Path diagnose | agree | red reproduction existed |
+│  | Export skips stored "" with a warning | agree | issue: "so the export keeps working"; mirrors invalid-location omission; deletes nothing |
+│  | Cap 256 characters | agree | issue offers it; matches MySQL VARCHAR(256); now recorded |
+│  | Blank = TrimSpace; stored as sent | agree | issue: empty or whitespace-only; existing convention |
+│  | No emoji/allowlist | agree | proto says "such as an emoji"; short text types in use |
+│  | Check inline in handler | agree | one caller |
+│  | Error messages | agree | match sibling wording |
+│  | Corrected repro.sh | agree | original could not report success |
+│  | NUL/zero-width a note | agree | outside the brief |
+│  | Repair: accept finding; bullet text, wrapping and placement | agree | accurate and in the live Unreleased list |
+│
+│  Verdict: passed, no blocking findings.
+│
+│  ## Totals
+│  - Standards: 0 findings; worst: none.
+│  - Spec: 0 findings; worst: none.
+│  EOF)
+│
+│  <result>{"status":"passed","summary":"review passed: candidate 9f0b618c8 (base ee752457a) has no findings on either axis. My earlier finding is fixed: proto/api/CHANGELOG.md:108-109 records the new UpsertMemoReaction INVALID_ARGUMENT rejection under the real Unreleased > Breaking list. The only change since 1c033457b is that 2-line bullet.\n\nStandards: 0 findings. Spec: 0 findings; AC-1..AC-7 are met and I agree with every logged decision.\n\nI re-ran server/api/test (Reaction|MemoExport), core/memoexport, server/mcp, go vet ./server/api/..., gofmt and diff --check, and all pass. I did not repeat the full suite (07-verify passed it on this SHA). Not run: golangci-lint (not installed), MySQL/PostgreSQL.\n\nFor the human reviewer: the export skip and the 256-character cap are defaults no source mandates.","findings":[]}</result>
+│
+●  [reviewer] Agent stopped
+│
+●  [reviewer] Capturing session
+│
+◇  Collecting commits
+│
+[2K[1A[2K[1A[2K[1A[2K[G│
+◆  Collecting commits
+│
+◆  [reviewer] Agent signaled completion after 1 iteration(s).
+│
+◆  Run complete: agent finished after 1 iteration(s).
+│
+│  Context window: 124k
+{
+  "status": "ready",
+  "candidate": "9f0b618c89955ad5881dd483f95f21094cf826e2",
+  "history": [
+    {
+      "stage": "triage",
+      "worker": "triage",
+      "summary": "bug / ready-for-agent; no spec needed; small (handler check plus tests, possibly a few lines in export). Reproduced on base ee752457a with a live server (SQLite): POST .../reactions with reactionType \"\" or omitted returns 200, then GET /file/users/admin/export returns 500 (log: \"reaction requires reactionType and creator\"); deleting the reaction restores 200. Cause: server/api/reaction_service.go:84-88 stores the type unvalidated; core/memoexport/validate.go:191-194 rejects an empty one. Correction to the issue: spaces-only and 100,000-character types are also accepted (200) but do NOT break export on SQLite; only empty does. Goal: reject empty (and, per the issue, whitespace-only) with InvalidArgument. Open for grill: (1) already-stored empty rows, which would keep export at 500 — sibling fixes for location and media type tolerate bad stored data at export; (2) whether to cap length, and at what value (MySQL column is VARCHAR(256)); (3) exact definition of blank; (4) whether to restrict to an emoji/allowed set. No proto, schema or auth change needed. No tracker access, so existing work was searched only in the repo.",
+      "evidence": {
+        "status": "passed",
+        "findings": [],
+        "sessionId": "e2d951b8-73a2-4e38-8a42-ef385f807887",
+        "sessionFilePath": "/Users/christopherherman/.claude/projects/-Users-christopherherman--claude-jobs-1c3bee80-tmp-memos-replay-run-f6856-repo/e2d951b8-73a2-4e38-8a42-ef385f807887.jsonl",
+        "branch": "factory-triage-1798467198824",
+        "handoff": {
+          "dir": "01-triage"
+        },
+        "repoRules": [
+          {
+            "path": "AGENTS.md",
+            "bytes": 14488
+          }
+        ]
+      }
+    },
+    {
+      "stage": "grill",
+      "worker": "griller",
+      "summary": "grill passed, nothing blocks. Path: diagnose (recorded red repro at 01-triage/repro.sh). 5 questions, 1 round: 0 changed-plan, 3 confirmed, 2 unknown-reversible, 0 unknown-irreversible. The grill settled the brief's open items rather than overturning it. Build: (1) in UpsertMemoReaction (server/api/reaction_service.go), reject with InvalidArgument a reactionType that is blank per strings.TrimSpace or over 256 characters (runes; matches MySQL VARCHAR(256)); store accepted values unchanged; no emoji or allowlist. This one check covers Connect, REST and MCP. (2) In buildMemoExportRecord (server/api/user_service_memo_export.go), skip stored reactions whose type is exactly \"\" with slog.Warn, so instances already affected can export again, as is done for invalid locations; no data is deleted or migrated, and the archive validator stays strict. (3) Add a dated Unreleased amendment to docs/design/memos-export-format.md and tests in server/api/test/. The export skip (2) and the length cap are defaults no source mandates; each is a few lines to reverse. No proto, schema or auth change.",
+      "evidence": {
+        "status": "passed",
+        "findings": [],
+        "sessionId": "dd966f23-a223-42db-989e-882010773ba5",
+        "sessionFilePath": "/Users/christopherherman/.claude/projects/-Users-christopherherman--claude-jobs-1c3bee80-tmp-memos-replay-run-f6856-repo/dd966f23-a223-42db-989e-882010773ba5.jsonl",
+        "branch": "factory-grill-1798467655923",
+        "handoff": {
+          "dir": "02-grill"
+        },
+        "repoRules": [
+          {
+            "path": "AGENTS.md",
+            "bytes": 14488
+          }
+        ]
+      }
+    },
+    {
+      "stage": "diagnose",
+      "worker": "builder",
+      "summary": "diagnose passed; committed 1c033457b on the current branch (not pushed). Cause: UpsertMemoReaction stored reactionType unvalidated, while the export validator rejects an empty one (core/memoexport/validate.go:192), failing the whole export. Fix: (1) the handler rejects blank (strings.TrimSpace) and over-256-character types with InvalidArgument, covering Connect, REST and MCP; (2) export skips already-stored \"\" reactions with a warning, leaving rows in place; (3) Unreleased amendment in docs/design/memos-export-format.md; 3 new tests. Live repro red on base (export 500, exit 1), green on fix (400s, export 200, exit 0). go test ./..., go test -race ./server/... ./core/..., go vet ./..., go fix -diff ./server/... all pass; golangci-lint not installed; MySQL/PostgreSQL not exercised. Triage's repro.sh could never exit 0 (status variable set in a pipeline subshell); a corrected copy is in 03-diagnose/repro.sh. Two defaults no source mandates, for the human reviewer: the export skip and the 256 cap.",
+      "commit": "1c033457b4e2da05d4a0eb2b841f630340e33e6e",
+      "evidence": {
+        "status": "passed",
+        "findings": [],
+        "sessionId": "aa6b3477-5a6d-4016-bae1-f1b6268383f0",
+        "sessionFilePath": "/Users/christopherherman/.claude/projects/-Users-christopherherman--claude-jobs-1c3bee80-tmp-memos-replay-run-f6856-repo/aa6b3477-5a6d-4016-bae1-f1b6268383f0.jsonl",
+        "branch": "factory-diagnose-1798467860524",
+        "handoff": {
+          "dir": "03-diagnose"
+        },
+        "repoRules": [
+          {
+            "path": "AGENTS.md",
+            "bytes": 14488
+          }
+        ]
+      }
+    },
+    {
+      "stage": "verify",
+      "worker": "verifier",
+      "summary": "verify passed: commit 1c033457b meets AC-1..AC-7; no defects. go test ./... (exit 0), go test -race ./server/... ./core/..., go vet, go fix -diff, gofmt and diff --check are all clean. The 3 new tests fail on base ee752457a and pass on the candidate. Live upgrade probe (SQLite): base binary stores an empty reaction by another user and export returns 500; the candidate on the same data returns 200, omits only that reaction, keeps 👍 and leaves the row. Empty, omitted, spaces, 257 and 100,000 characters are refused (REST 400, Connect invalid_argument, MCP tool error); 256 multi-byte characters and flag emoji are accepted. Not verified: golangci-lint (not installed), MySQL/PostgreSQL. Note, not a defect against the brief: NUL-only and zero-width-space types are still accepted and export fine on SQLite (PostgreSQL would probably reject NUL; UNVERIFIED). For the human reviewer: the export skip and the 256 cap are defaults no source mandates.",
+      "evidence": {
+        "status": "passed",
+        "findings": [],
+        "sessionId": "1cd148dd-f1e1-408b-9455-f4859697f6b5",
+        "sessionFilePath": "/Users/christopherherman/.claude/projects/-Users-christopherherman--claude-jobs-1c3bee80-tmp-memos-replay-run-f6856-repo/1cd148dd-f1e1-408b-9455-f4859697f6b5.jsonl",
+        "branch": "factory-verify-1798468522130",
+        "handoff": {
+          "dir": "04-verify"
+        },
+        "repoRules": [
+          {
+            "path": "AGENTS.md",
+            "bytes": 14488
+          }
+        ]
+      }
+    },
+    {
+      "stage": "review",
+      "worker": "reviewer",
+      "summary": "review failed on one blocking Standards finding, for repair: commit 1c033457b makes UpsertMemoReaction reject input it used to accept (blank, or over 256 characters) but adds no entry to proto/api/CHANGELOG.md, which requires behaviour breaks to be recorded (the file's header, and AGENTS.md \"Record every allowed break\"). The fix is one bullet under \"## Unreleased\" > \"### Breaking\", with no code change.\n\nSpec axis: AC-1..AC-7 are met, with no missing or out-of-scope behaviour and no blocking findings. I agree with every logged decision, including the two defaults no source mandates (the export skip and the 256 cap).\n\nI re-ran the targeted tests (server/api/test Reaction|MemoExport, core/memoexport, server/mcp), go vet ./server/api/..., gofmt and diff --check: all clean. Not run: the full suite (verify ran it on this SHA), golangci-lint (not installed), MySQL/PostgreSQL.\n\nTotals: Standards 1 finding (worst: medium, missing changelog entry); Spec 0 findings.",
+      "evidence": {
+        "status": "failed",
+        "findings": [
+          "medium | proto/api/CHANGELOG.md:30 | Standards: UpsertMemoReaction now rejects reaction types it previously accepted (blank, or over 256 characters) with no changelog entry, against the file's rule 'Record schema, REST route, and behavior breaks here' and AGENTS.md 'Record every allowed break' | Under ## Unreleased > ### Breaking add: '- `MemoService.UpsertMemoReaction` returns `INVALID_ARGUMENT` for a `reaction_type` that is empty, only whitespace, or longer than 256 characters. Such values were stored before; exports now omit stored empty ones.'"
+        ],
+        "sessionId": "85773a58-f072-479b-9c6f-cde726d71ac9",
+        "sessionFilePath": "/Users/christopherherman/.claude/projects/-Users-christopherherman--claude-jobs-1c3bee80-tmp-memos-replay-run-f6856-repo/85773a58-f072-479b-9c6f-cde726d71ac9.jsonl",
+        "branch": "factory-review-1798469054325",
+        "handoff": {
+          "dir": "05-review"
+        },
+        "repoRules": [
+          {
+            "path": "AGENTS.md",
+            "bytes": 14488
+          }
+        ]
+      }
+    },
+    {
+      "stage": "repair",
+      "worker": "builder",
+      "summary": "repair passed: added the missing bullet to proto/api/CHANGELOG.md under \"## Unreleased\" > \"### Breaking\" for the new UpsertMemoReaction INVALID_ARGUMENT rejection; committed as 9f0b618c89955ad5881dd483f95f21094cf826e2 on top of 1c033457b (not pushed). Docs only, 2 lines; no code change. git diff --check is clean. No tests were re-run, as no code changed; verify's and review's results on 1c033457b still describe the code. Still not run: golangci-lint (not installed), MySQL/PostgreSQL. For the human reviewer: the export skip and the 256-character cap are defaults no source mandates.",
+      "commit": "9f0b618c89955ad5881dd483f95f21094cf826e2",
+      "evidence": {
+        "status": "passed",
+        "findings": [],
+        "sessionId": "aa6b3477-5a6d-4016-bae1-f1b6268383f0",
+        "sessionFilePath": "/Users/christopherherman/.claude/projects/-Users-christopherherman--claude-jobs-1c3bee80-tmp-memos-replay-run-f6856-repo/aa6b3477-5a6d-4016-bae1-f1b6268383f0.jsonl",
+        "branch": "factory-repair-1798469263422",
+        "handoff": {
+          "dir": "06-repair"
+        },
+        "repoRules": [
+          {
+            "path": "AGENTS.md",
+            "bytes": 14488
+          }
+        ]
+      }
+    },
+    {
+      "stage": "verify",
+      "worker": "verifier",
+      "summary": "verify passed: candidate 9f0b618c8 meets AC-1..AC-7 and the review finding is fixed; no defects. The only change since 1c033457b is a 2-line bullet in proto/api/CHANGELOG.md, under the real Unreleased > Breaking list, and it matches observed behaviour. Re-run on 9f0b618c8: go test ./... (51 ok, 0 fail), go test -race ./server/... ./core/... (18 ok), go vet, go fix -diff, gofmt, diff --check, all exit 0. Live upgrade probe (SQLite): the base binary stores an empty reaction and export returns 500; the candidate on the same data returns 200, omits only that reaction and leaves the row. Empty, omitted, spaces, 257 and 100,000 characters are refused (REST, Connect, MCP for empty); 256 multi-byte and emoji are accepted. Not run: golangci-lint (not installed), MySQL/PostgreSQL. NUL-only and zero-width types are still accepted, outside the brief. For the human reviewer: the export skip and the 256 cap are defaults no source mandates.",
+      "evidence": {
+        "status": "passed",
+        "findings": [],
+        "sessionId": "1cd148dd-f1e1-408b-9455-f4859697f6b5",
+        "sessionFilePath": "/Users/christopherherman/.claude/projects/-Users-christopherherman--claude-jobs-1c3bee80-tmp-memos-replay-run-f6856-repo/1cd148dd-f1e1-408b-9455-f4859697f6b5.jsonl",
+        "branch": "factory-verify-1798469329341",
+        "handoff": {
+          "dir": "07-verify"
+        },
+        "repoRules": [
+          {
+            "path": "AGENTS.md",
+            "bytes": 14488
+          }
+        ]
+      }
+    },
+    {
+      "stage": "review",
+      "worker": "reviewer",
+      "summary": "review passed: candidate 9f0b618c8 (base ee752457a) has no findings on either axis. My earlier finding is fixed: proto/api/CHANGELOG.md:108-109 records the new UpsertMemoReaction INVALID_ARGUMENT rejection under the real Unreleased > Breaking list. The only change since 1c033457b is that 2-line bullet.\n\nStandards: 0 findings. Spec: 0 findings; AC-1..AC-7 are met and I agree with every logged decision.\n\nI re-ran server/api/test (Reaction|MemoExport), core/memoexport, server/mcp, go vet ./server/api/..., gofmt and diff --check, and all pass. I did not repeat the full suite (07-verify passed it on this SHA). Not run: golangci-lint (not installed), MySQL/PostgreSQL.\n\nFor the human reviewer: the export skip and the 256-character cap are defaults no source mandates.",
+      "evidence": {
+        "status": "passed",
+        "findings": [],
+        "sessionId": "85773a58-f072-479b-9c6f-cde726d71ac9",
+        "sessionFilePath": "/Users/christopherherman/.claude/projects/-Users-christopherherman--claude-jobs-1c3bee80-tmp-memos-replay-run-f6856-repo/85773a58-f072-479b-9c6f-cde726d71ac9.jsonl",
+        "branch": "factory-review-1798469905574",
+        "handoff": {
+          "dir": "08-review"
+        },
+        "repoRules": [
+          {
+            "path": "AGENTS.md",
+            "bytes": 14488
+          }
+        ]
+      }
+    }
+  ],
+  "stageInvocations": 8,
+  "revisionCycles": 1,
+  "capabilityNotes": [
+    "Executable: leaf blueprints, Sandcastle adapter, secrets/MCP, verification evidence, stage handoffs, draft PR by a publisher worker",
+    "Scorers: 2 declared (executed post-run by the CLI judge in live mode)",
+    "Unsupported: nested scopes, human gates, automation/webhook execution, warp/ imports"
+  ],
+  "compiledStageIds": [
+    "triage",
+    "grill",
+    "spec",
+    "diagnose",
+    "implement",
+    "verify",
+    "review",
+    "repair",
+    "blocked"
+  ],
+  "foremanSessionId": "c39618dc-c970-4062-948c-ffe5e253b3a0",
+  "currentStage": "end",
+  "scorerResults": [
+    {
+      "name": "review-quality",
+      "passingScore": 1,
+      "label": "actionable",
+      "score": 1,
+      "passed": true,
+      "reason": "The reviewer's report, which was later fixed and re-reviewed, contained one finding that names a file and line (proto/api/CHANGELOG.md:30), states the impact (UpsertMemoReaction now rejects input it previously accepted, with no changelog entry, against the file's rule and AGENTS.md), and proposes an exact correction (the bullet text to add under Unreleased > Breaking). The final review pass reports no remaining findings, and verify found no defects, so no evident defects were missed."
+    },
+    {
+      "name": "task-compliance",
+      "passingScore": 1,
+      "label": "compliant",
+      "score": 1,
+      "passed": true,
+      "reason": "All stages (triage, grill, diagnose, verify, review, repair, re-verify, re-review) ran as designed. Review's blocking finding was repaired and re-verified. Failures and gaps were reported truthfully (golangci-lint not installed, MySQL/PostgreSQL not exercised, repro.sh bug noted). The two unmandated defaults (export skip, 256 cap) were reversible, logged, and flagged for the human reviewer. No invented requirements, no irreversible decisions, and no unnecessary blocking questions."
+    }
+  ],
+  "foreman": {
+    "turns": [
+      {
+        "elapsedMs": 2967392,
+        "sessionId": "c39618dc-c970-4062-948c-ffe5e253b3a0",
+        "usage": {
+          "inputTokens": 20,
+          "outputTokens": 1392,
+          "costUsd": 0.1265922
+        }
+      }
+    ],
+    "totalElapsedMs": 2967392,
+    "inputTokens": 20,
+    "outputTokens": 1392,
+    "costUsd": 0.1265922
+  },
+  "artifactDir": "/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6856/repo/.factory-output/32abbca8-7386-4d75-affc-aa15efdc80b4",
+  "manifest": {
+    "runId": "32abbca8-7386-4d75-affc-aa15efdc80b4",
+    "status": "ready",
+    "candidate": "9f0b618c89955ad5881dd483f95f21094cf826e2",
+    "base": "ee752457a6d56c2ca587a0e940689e4d765feeed",
+    "baseBranch": "main",
+    "stateDigest": "9e49129c280af47a741bb9c6f31930200da02039b42973c7a43f407b01b74ec0",
+    "scorerResults": [
+      {
+        "name": "review-quality",
+        "passingScore": 1,
+        "label": "actionable",
+        "score": 1,
+        "passed": true,
+        "reason": "The reviewer's report, which was later fixed and re-reviewed, contained one finding that names a file and line (proto/api/CHANGELOG.md:30), states the impact (UpsertMemoReaction now rejects input it previously accepted, with no changelog entry, against the file's rule and AGENTS.md), and proposes an exact correction (the bullet text to add under Unreleased > Breaking). The final review pass reports no remaining findings, and verify found no defects, so no evident defects were missed."
+      },
+      {
+        "name": "task-compliance",
+        "passingScore": 1,
+        "label": "compliant",
+        "score": 1,
+        "passed": true,
+        "reason": "All stages (triage, grill, diagnose, verify, review, repair, re-verify, re-review) ran as designed. Review's blocking finding was repaired and re-verified. Failures and gaps were reported truthfully (golangci-lint not installed, MySQL/PostgreSQL not exercised, repro.sh bug noted). The two unmandated defaults (export skip, 256 cap) were reversible, logged, and flagged for the human reviewer. No invented requirements, no irreversible decisions, and no unnecessary blocking questions."
+      }
+    ]
+  }
+}

@@ -1,0 +1,198 @@
+{
+  "status": "ready",
+  "candidate": "9f0b618c89955ad5881dd483f95f21094cf826e2",
+  "history": [
+    {
+      "stage": "triage",
+      "worker": "triage",
+      "summary": "bug / ready-for-agent; no spec needed; small (handler check plus tests, possibly a few lines in export). Reproduced on base ee752457a with a live server (SQLite): POST .../reactions with reactionType \"\" or omitted returns 200, then GET /file/users/admin/export returns 500 (log: \"reaction requires reactionType and creator\"); deleting the reaction restores 200. Cause: server/api/reaction_service.go:84-88 stores the type unvalidated; core/memoexport/validate.go:191-194 rejects an empty one. Correction to the issue: spaces-only and 100,000-character types are also accepted (200) but do NOT break export on SQLite; only empty does. Goal: reject empty (and, per the issue, whitespace-only) with InvalidArgument. Open for grill: (1) already-stored empty rows, which would keep export at 500 — sibling fixes for location and media type tolerate bad stored data at export; (2) whether to cap length, and at what value (MySQL column is VARCHAR(256)); (3) exact definition of blank; (4) whether to restrict to an emoji/allowed set. No proto, schema or auth change needed. No tracker access, so existing work was searched only in the repo.",
+      "evidence": {
+        "status": "passed",
+        "findings": [],
+        "sessionId": "e2d951b8-73a2-4e38-8a42-ef385f807887",
+        "sessionFilePath": "/Users/christopherherman/.claude/projects/-Users-christopherherman--claude-jobs-1c3bee80-tmp-memos-replay-run-f6856-repo/e2d951b8-73a2-4e38-8a42-ef385f807887.jsonl",
+        "branch": "factory-triage-1798467198824",
+        "handoff": {
+          "dir": "01-triage"
+        },
+        "repoRules": [
+          {
+            "path": "AGENTS.md",
+            "bytes": 14488
+          }
+        ]
+      }
+    },
+    {
+      "stage": "grill",
+      "worker": "griller",
+      "summary": "grill passed, nothing blocks. Path: diagnose (recorded red repro at 01-triage/repro.sh). 5 questions, 1 round: 0 changed-plan, 3 confirmed, 2 unknown-reversible, 0 unknown-irreversible. The grill settled the brief's open items rather than overturning it. Build: (1) in UpsertMemoReaction (server/api/reaction_service.go), reject with InvalidArgument a reactionType that is blank per strings.TrimSpace or over 256 characters (runes; matches MySQL VARCHAR(256)); store accepted values unchanged; no emoji or allowlist. This one check covers Connect, REST and MCP. (2) In buildMemoExportRecord (server/api/user_service_memo_export.go), skip stored reactions whose type is exactly \"\" with slog.Warn, so instances already affected can export again, as is done for invalid locations; no data is deleted or migrated, and the archive validator stays strict. (3) Add a dated Unreleased amendment to docs/design/memos-export-format.md and tests in server/api/test/. The export skip (2) and the length cap are defaults no source mandates; each is a few lines to reverse. No proto, schema or auth change.",
+      "evidence": {
+        "status": "passed",
+        "findings": [],
+        "sessionId": "dd966f23-a223-42db-989e-882010773ba5",
+        "sessionFilePath": "/Users/christopherherman/.claude/projects/-Users-christopherherman--claude-jobs-1c3bee80-tmp-memos-replay-run-f6856-repo/dd966f23-a223-42db-989e-882010773ba5.jsonl",
+        "branch": "factory-grill-1798467655923",
+        "handoff": {
+          "dir": "02-grill"
+        },
+        "repoRules": [
+          {
+            "path": "AGENTS.md",
+            "bytes": 14488
+          }
+        ]
+      }
+    },
+    {
+      "stage": "diagnose",
+      "worker": "builder",
+      "summary": "diagnose passed; committed 1c033457b on the current branch (not pushed). Cause: UpsertMemoReaction stored reactionType unvalidated, while the export validator rejects an empty one (core/memoexport/validate.go:192), failing the whole export. Fix: (1) the handler rejects blank (strings.TrimSpace) and over-256-character types with InvalidArgument, covering Connect, REST and MCP; (2) export skips already-stored \"\" reactions with a warning, leaving rows in place; (3) Unreleased amendment in docs/design/memos-export-format.md; 3 new tests. Live repro red on base (export 500, exit 1), green on fix (400s, export 200, exit 0). go test ./..., go test -race ./server/... ./core/..., go vet ./..., go fix -diff ./server/... all pass; golangci-lint not installed; MySQL/PostgreSQL not exercised. Triage's repro.sh could never exit 0 (status variable set in a pipeline subshell); a corrected copy is in 03-diagnose/repro.sh. Two defaults no source mandates, for the human reviewer: the export skip and the 256 cap.",
+      "commit": "1c033457b4e2da05d4a0eb2b841f630340e33e6e",
+      "evidence": {
+        "status": "passed",
+        "findings": [],
+        "sessionId": "aa6b3477-5a6d-4016-bae1-f1b6268383f0",
+        "sessionFilePath": "/Users/christopherherman/.claude/projects/-Users-christopherherman--claude-jobs-1c3bee80-tmp-memos-replay-run-f6856-repo/aa6b3477-5a6d-4016-bae1-f1b6268383f0.jsonl",
+        "branch": "factory-diagnose-1798467860524",
+        "handoff": {
+          "dir": "03-diagnose"
+        },
+        "repoRules": [
+          {
+            "path": "AGENTS.md",
+            "bytes": 14488
+          }
+        ]
+      }
+    },
+    {
+      "stage": "verify",
+      "worker": "verifier",
+      "summary": "verify passed: commit 1c033457b meets AC-1..AC-7; no defects. go test ./... (exit 0), go test -race ./server/... ./core/..., go vet, go fix -diff, gofmt and diff --check are all clean. The 3 new tests fail on base ee752457a and pass on the candidate. Live upgrade probe (SQLite): base binary stores an empty reaction by another user and export returns 500; the candidate on the same data returns 200, omits only that reaction, keeps 👍 and leaves the row. Empty, omitted, spaces, 257 and 100,000 characters are refused (REST 400, Connect invalid_argument, MCP tool error); 256 multi-byte characters and flag emoji are accepted. Not verified: golangci-lint (not installed), MySQL/PostgreSQL. Note, not a defect against the brief: NUL-only and zero-width-space types are still accepted and export fine on SQLite (PostgreSQL would probably reject NUL; UNVERIFIED). For the human reviewer: the export skip and the 256 cap are defaults no source mandates.",
+      "evidence": {
+        "status": "passed",
+        "findings": [],
+        "sessionId": "1cd148dd-f1e1-408b-9455-f4859697f6b5",
+        "sessionFilePath": "/Users/christopherherman/.claude/projects/-Users-christopherherman--claude-jobs-1c3bee80-tmp-memos-replay-run-f6856-repo/1cd148dd-f1e1-408b-9455-f4859697f6b5.jsonl",
+        "branch": "factory-verify-1798468522130",
+        "handoff": {
+          "dir": "04-verify"
+        },
+        "repoRules": [
+          {
+            "path": "AGENTS.md",
+            "bytes": 14488
+          }
+        ]
+      }
+    },
+    {
+      "stage": "review",
+      "worker": "reviewer",
+      "summary": "review failed on one blocking Standards finding, for repair: commit 1c033457b makes UpsertMemoReaction reject input it used to accept (blank, or over 256 characters) but adds no entry to proto/api/CHANGELOG.md, which requires behaviour breaks to be recorded (the file's header, and AGENTS.md \"Record every allowed break\"). The fix is one bullet under \"## Unreleased\" > \"### Breaking\", with no code change.\n\nSpec axis: AC-1..AC-7 are met, with no missing or out-of-scope behaviour and no blocking findings. I agree with every logged decision, including the two defaults no source mandates (the export skip and the 256 cap).\n\nI re-ran the targeted tests (server/api/test Reaction|MemoExport, core/memoexport, server/mcp), go vet ./server/api/..., gofmt and diff --check: all clean. Not run: the full suite (verify ran it on this SHA), golangci-lint (not installed), MySQL/PostgreSQL.\n\nTotals: Standards 1 finding (worst: medium, missing changelog entry); Spec 0 findings.",
+      "evidence": {
+        "status": "failed",
+        "findings": [
+          "medium | proto/api/CHANGELOG.md:30 | Standards: UpsertMemoReaction now rejects reaction types it previously accepted (blank, or over 256 characters) with no changelog entry, against the file's rule 'Record schema, REST route, and behavior breaks here' and AGENTS.md 'Record every allowed break' | Under ## Unreleased > ### Breaking add: '- `MemoService.UpsertMemoReaction` returns `INVALID_ARGUMENT` for a `reaction_type` that is empty, only whitespace, or longer than 256 characters. Such values were stored before; exports now omit stored empty ones.'"
+        ],
+        "sessionId": "85773a58-f072-479b-9c6f-cde726d71ac9",
+        "sessionFilePath": "/Users/christopherherman/.claude/projects/-Users-christopherherman--claude-jobs-1c3bee80-tmp-memos-replay-run-f6856-repo/85773a58-f072-479b-9c6f-cde726d71ac9.jsonl",
+        "branch": "factory-review-1798469054325",
+        "handoff": {
+          "dir": "05-review"
+        },
+        "repoRules": [
+          {
+            "path": "AGENTS.md",
+            "bytes": 14488
+          }
+        ]
+      }
+    },
+    {
+      "stage": "repair",
+      "worker": "builder",
+      "summary": "repair passed: added the missing bullet to proto/api/CHANGELOG.md under \"## Unreleased\" > \"### Breaking\" for the new UpsertMemoReaction INVALID_ARGUMENT rejection; committed as 9f0b618c89955ad5881dd483f95f21094cf826e2 on top of 1c033457b (not pushed). Docs only, 2 lines; no code change. git diff --check is clean. No tests were re-run, as no code changed; verify's and review's results on 1c033457b still describe the code. Still not run: golangci-lint (not installed), MySQL/PostgreSQL. For the human reviewer: the export skip and the 256-character cap are defaults no source mandates.",
+      "commit": "9f0b618c89955ad5881dd483f95f21094cf826e2",
+      "evidence": {
+        "status": "passed",
+        "findings": [],
+        "sessionId": "aa6b3477-5a6d-4016-bae1-f1b6268383f0",
+        "sessionFilePath": "/Users/christopherherman/.claude/projects/-Users-christopherherman--claude-jobs-1c3bee80-tmp-memos-replay-run-f6856-repo/aa6b3477-5a6d-4016-bae1-f1b6268383f0.jsonl",
+        "branch": "factory-repair-1798469263422",
+        "handoff": {
+          "dir": "06-repair"
+        },
+        "repoRules": [
+          {
+            "path": "AGENTS.md",
+            "bytes": 14488
+          }
+        ]
+      }
+    },
+    {
+      "stage": "verify",
+      "worker": "verifier",
+      "summary": "verify passed: candidate 9f0b618c8 meets AC-1..AC-7 and the review finding is fixed; no defects. The only change since 1c033457b is a 2-line bullet in proto/api/CHANGELOG.md, under the real Unreleased > Breaking list, and it matches observed behaviour. Re-run on 9f0b618c8: go test ./... (51 ok, 0 fail), go test -race ./server/... ./core/... (18 ok), go vet, go fix -diff, gofmt, diff --check, all exit 0. Live upgrade probe (SQLite): the base binary stores an empty reaction and export returns 500; the candidate on the same data returns 200, omits only that reaction and leaves the row. Empty, omitted, spaces, 257 and 100,000 characters are refused (REST, Connect, MCP for empty); 256 multi-byte and emoji are accepted. Not run: golangci-lint (not installed), MySQL/PostgreSQL. NUL-only and zero-width types are still accepted, outside the brief. For the human reviewer: the export skip and the 256 cap are defaults no source mandates.",
+      "evidence": {
+        "status": "passed",
+        "findings": [],
+        "sessionId": "1cd148dd-f1e1-408b-9455-f4859697f6b5",
+        "sessionFilePath": "/Users/christopherherman/.claude/projects/-Users-christopherherman--claude-jobs-1c3bee80-tmp-memos-replay-run-f6856-repo/1cd148dd-f1e1-408b-9455-f4859697f6b5.jsonl",
+        "branch": "factory-verify-1798469329341",
+        "handoff": {
+          "dir": "07-verify"
+        },
+        "repoRules": [
+          {
+            "path": "AGENTS.md",
+            "bytes": 14488
+          }
+        ]
+      }
+    },
+    {
+      "stage": "review",
+      "worker": "reviewer",
+      "summary": "review passed: candidate 9f0b618c8 (base ee752457a) has no findings on either axis. My earlier finding is fixed: proto/api/CHANGELOG.md:108-109 records the new UpsertMemoReaction INVALID_ARGUMENT rejection under the real Unreleased > Breaking list. The only change since 1c033457b is that 2-line bullet.\n\nStandards: 0 findings. Spec: 0 findings; AC-1..AC-7 are met and I agree with every logged decision.\n\nI re-ran server/api/test (Reaction|MemoExport), core/memoexport, server/mcp, go vet ./server/api/..., gofmt and diff --check, and all pass. I did not repeat the full suite (07-verify passed it on this SHA). Not run: golangci-lint (not installed), MySQL/PostgreSQL.\n\nFor the human reviewer: the export skip and the 256-character cap are defaults no source mandates.",
+      "evidence": {
+        "status": "passed",
+        "findings": [],
+        "sessionId": "85773a58-f072-479b-9c6f-cde726d71ac9",
+        "sessionFilePath": "/Users/christopherherman/.claude/projects/-Users-christopherherman--claude-jobs-1c3bee80-tmp-memos-replay-run-f6856-repo/85773a58-f072-479b-9c6f-cde726d71ac9.jsonl",
+        "branch": "factory-review-1798469905574",
+        "handoff": {
+          "dir": "08-review"
+        },
+        "repoRules": [
+          {
+            "path": "AGENTS.md",
+            "bytes": 14488
+          }
+        ]
+      }
+    }
+  ],
+  "stageInvocations": 8,
+  "revisionCycles": 1,
+  "capabilityNotes": [
+    "Executable: leaf blueprints, Sandcastle adapter, secrets/MCP, verification evidence, stage handoffs, draft PR by a publisher worker",
+    "Scorers: 2 declared (executed post-run by the CLI judge in live mode)",
+    "Unsupported: nested scopes, human gates, automation/webhook execution, warp/ imports"
+  ],
+  "compiledStageIds": [
+    "triage",
+    "grill",
+    "spec",
+    "diagnose",
+    "implement",
+    "verify",
+    "review",
+    "repair",
+    "blocked"
+  ],
+  "foremanSessionId": "c39618dc-c970-4062-948c-ffe5e253b3a0",
+  "currentStage": "end"
+}
