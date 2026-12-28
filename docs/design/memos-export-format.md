@@ -369,3 +369,11 @@ one. Import now stores the entry's `filename` unchanged. Upload, replace, and re
 
 The storage location never takes such a name as written: when a filename would not pass the upload rule, the path
 segment built from it uses the same safe name as the archive's `attachments/{uid}/{safe_filename}` path.
+
+### 2026-12-28 (Unreleased): reactions with an empty type
+
+Exports omit a stored reaction whose type is empty. The stored reaction is unchanged, and the rest of the memo is
+exported. Archive readers still reject a reaction without a type.
+
+Why: the API accepted an empty type, and one such reaction made the whole export fail. It now rejects a type that is
+blank or longer than 256 characters.

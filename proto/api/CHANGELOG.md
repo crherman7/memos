@@ -105,6 +105,8 @@ instead, and update `core/configuration/testdata/compat/` in the same change. Af
 - `UserService.CreatePersonalAccessToken` returns `INVALID_ARGUMENT` for a negative `expires_in_days`, which created a
   token that never expires before, and for a value that puts the expiry after the year 9999, which returned `INTERNAL`
   before.
+- `MemoService.UpsertMemoReaction` returns `INVALID_ARGUMENT` for a `reaction_type` that is empty, only whitespace,
+  or longer than 256 characters. Such values were stored before; exports now omit stored empty ones.
 
 ## 26.10.0
 

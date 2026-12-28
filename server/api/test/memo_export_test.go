@@ -248,6 +248,44 @@ func TestWriteMemoExportWithWildcardAttachmentType(t *testing.T) {
 	require.Equal(t, content, got)
 }
 
+func TestWriteMemoExportWithStoredEmptyReactionType(t *testing.T) {
+	ts := NewTestService(t)
+	defer ts.Cleanup()
+	ctx := context.Background()
+	user, err := ts.CreateRegularUser(ctx, "empty-reaction-exporter")
+	require.NoError(t, err)
+	other, err := ts.CreateRegularUser(ctx, "empty-reaction-reactor")
+	require.NoError(t, err)
+	memo, err := ts.Service.CreateMemo(ts.CreateUserContext(ctx, user.ID), &apipb.CreateMemoRequest{
+		MemoId: "emptyreact1",
+		Memo:   &apipb.Memo{Content: "A memo with an old reaction", Visibility: apipb.Visibility_PUBLIC},
+	})
+	require.NoError(t, err)
+	memoID := parseMemoIDFromNameForTest(t, ts, memo.Name)
+
+	// Writing through the store reproduces rows saved before the API rejected them.
+	for _, reaction := range []*store.Reaction{
+		{CreatorID: other.ID, MemoID: memoID, ReactionType: ""},
+		{CreatorID: other.ID, MemoID: memoID, ReactionType: "👍"},
+		{CreatorID: user.ID, MemoID: memoID, ReactionType: "   "},
+	} {
+		_, err = ts.Store.UpsertReaction(ctx, reaction)
+		require.NoError(t, err)
+	}
+
+	archive := exportArchive(t, ts, user)
+	require.Len(t, archive.Memos, 1)
+	exported := make([]string, 0, len(archive.Memos[0].Reactions))
+	for _, reaction := range archive.Memos[0].Reactions {
+		exported = append(exported, reaction.ReactionType)
+	}
+	require.ElementsMatch(t, []string{"👍", "   "}, exported)
+
+	stored, err := ts.Store.ListReactions(ctx, &store.FindReaction{MemoID: &memoID})
+	require.NoError(t, err)
+	require.Len(t, stored, 3)
+}
+
 func TestWriteMemoExportCrossChunkRelations(t *testing.T) {
 	ts := NewTestService(t)
 	defer ts.Cleanup()
