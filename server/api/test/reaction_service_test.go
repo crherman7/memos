@@ -69,6 +69,72 @@ func TestUpsertMemoReactionRequiresReaction(t *testing.T) {
 	require.Equal(t, codes.InvalidArgument, status.Code(err))
 }
 
+func TestUpsertMemoReactionRejectsBlankType(t *testing.T) {
+	ctx := context.Background()
+	ts := NewTestService(t)
+	defer ts.Cleanup()
+
+	user, err := ts.CreateRegularUser(ctx, "reaction-blank-user")
+	require.NoError(t, err)
+	userCtx := ts.CreateUserContext(ctx, user.ID)
+	memo, err := ts.Service.CreateMemo(userCtx, &apipb.CreateMemoRequest{
+		Memo: &apipb.Memo{Content: "blank reaction", Visibility: apipb.Visibility_PUBLIC},
+	})
+	require.NoError(t, err)
+
+	for _, reactionType := range []string{"", "   ", "\t\n", "\u3000"} {
+		_, err = ts.Service.UpsertMemoReaction(userCtx, &apipb.UpsertMemoReactionRequest{
+			Parent:   memo.Name,
+			Reaction: &apipb.Reaction{ReactionType: reactionType},
+		})
+		require.Equal(t, codes.InvalidArgument, status.Code(err), "reaction type %q", reactionType)
+	}
+
+	listed, err := ts.Service.ListMemoReactions(ctx, &apipb.ListMemoReactionsRequest{Parent: memo.Name})
+	require.NoError(t, err)
+	require.Empty(t, listed.Reactions)
+	require.Len(t, exportArchive(t, ts, user).Memos, 1)
+}
+
+func TestUpsertMemoReactionLimitsTypeLength(t *testing.T) {
+	ctx := context.Background()
+	ts := NewTestService(t)
+	defer ts.Cleanup()
+
+	user, err := ts.CreateRegularUser(ctx, "reaction-length-user")
+	require.NoError(t, err)
+	userCtx := ts.CreateUserContext(ctx, user.ID)
+	memo, err := ts.Service.CreateMemo(userCtx, &apipb.CreateMemoRequest{
+		Memo: &apipb.Memo{Content: "long reaction", Visibility: apipb.Visibility_PUBLIC},
+	})
+	require.NoError(t, err)
+
+	_, err = ts.Service.UpsertMemoReaction(userCtx, &apipb.UpsertMemoReactionRequest{
+		Parent:   memo.Name,
+		Reaction: &apipb.Reaction{ReactionType: strings.Repeat("é", 257)},
+	})
+	require.Equal(t, codes.InvalidArgument, status.Code(err))
+
+	// The limit counts characters, not bytes, and accepted types are stored as sent.
+	accepted := []string{strings.Repeat("é", 256), "👨‍👩‍👧‍👦", "🇯🇵", "👍🏽", "thumbs-up", " eyes "}
+	for _, reactionType := range accepted {
+		reaction, err := ts.Service.UpsertMemoReaction(userCtx, &apipb.UpsertMemoReactionRequest{
+			Parent:   memo.Name,
+			Reaction: &apipb.Reaction{ReactionType: reactionType},
+		})
+		require.NoError(t, err, "reaction type %q", reactionType)
+		require.Equal(t, reactionType, reaction.ReactionType)
+	}
+
+	archive := exportArchive(t, ts, user)
+	require.Len(t, archive.Memos, 1)
+	exported := make([]string, 0, len(accepted))
+	for _, reaction := range archive.Memos[0].Reactions {
+		exported = append(exported, reaction.ReactionType)
+	}
+	require.ElementsMatch(t, accepted, exported)
+}
+
 func TestListCommentsIncludesReactionResourceNames(t *testing.T) {
 	ctx := context.Background()
 	ts := NewTestService(t)

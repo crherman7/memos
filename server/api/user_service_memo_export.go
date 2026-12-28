@@ -207,6 +207,12 @@ func (s *APIService) buildMemoExportRecord(ctx context.Context, writer *memoexpo
 		if !ok {
 			continue
 		}
+		// Older releases stored empty types, which the archive does not allow.
+		if reaction.ReactionType == "" {
+			slog.Warn("omitting reaction with empty type from export",
+				slog.String("memo_uid", memo.UID), slog.Int64("reaction_id", int64(reaction.ID)))
+			continue
+		}
 		record.Reactions = append(record.Reactions, memoexport.Reaction{
 			ReactionType: reaction.ReactionType,
 			Creator:      username,

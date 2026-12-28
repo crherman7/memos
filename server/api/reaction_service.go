@@ -4,6 +4,8 @@ import (
 	"context"
 	stderrors "errors"
 	"log/slog"
+	"strings"
+	"unicode/utf8"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -14,6 +16,9 @@ import (
 	apipb "github.com/usememos/memos/proto/gen/api"
 	"github.com/usememos/memos/store"
 )
+
+// maxReactionTypeLength is the size of the MySQL reaction_type column, in characters.
+const maxReactionTypeLength = 256
 
 func (s *APIService) ListMemoReactions(ctx context.Context, request *apipb.ListMemoReactionsRequest) (*apipb.ListMemoReactionsResponse, error) {
 	// Extract memo UID and check visibility.
@@ -63,6 +68,13 @@ func (s *APIService) UpsertMemoReaction(ctx context.Context, request *apipb.Upse
 	}
 	if request.GetReaction() == nil {
 		return nil, status.Error(codes.InvalidArgument, "reaction is required")
+	}
+	// A blank type cannot be written to a memo export.
+	if strings.TrimSpace(request.Reaction.ReactionType) == "" {
+		return nil, status.Error(codes.InvalidArgument, "reaction type is required")
+	}
+	if utf8.RuneCountInString(request.Reaction.ReactionType) > maxReactionTypeLength {
+		return nil, status.Errorf(codes.InvalidArgument, "reaction type must be at most %d characters", maxReactionTypeLength)
 	}
 
 	// Extract memo UID and check visibility before allowing reaction.
