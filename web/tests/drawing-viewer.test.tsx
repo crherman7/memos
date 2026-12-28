@@ -8,6 +8,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import DrawingViewer from "@/components/DrawingSheet/DrawingViewer";
 import { AttachmentGallery } from "@/components/MemoMetadata/Attachment/AttachmentListView";
 import { AttachmentSchema } from "@/types/proto/api/attachment_service_pb";
+import { State } from "@/types/proto/api/common_pb";
 import { MemoSchema } from "@/types/proto/api/memo_service_pb";
 import { User_Role, UserSchema } from "@/types/proto/api/user_service_pb";
 
@@ -197,6 +198,36 @@ describe("DrawingViewer", () => {
 
     await waitFor(() => expect(mocks.canvasProps.at(-1)?.readOnly).toBe(true));
     expect(screen.queryByRole("button", { name: "common.edit" })).not.toBeInTheDocument();
+  });
+
+  it("refuses to save a drawing on a memo that has been archived", async () => {
+    mocks.getMemo.mockResolvedValue(create(MemoSchema, { ...memo, state: State.ARCHIVED }));
+    handle.exportPng.mockResolvedValue(new Blob([await withScene()], { type: "image/png" }));
+    mocks.uploadFile.mockResolvedValue(drawing);
+    render(<DrawingViewer attachment={drawing} memo={memo} canEdit onClose={vi.fn()} onNoScene={vi.fn()} />);
+
+    await startEditing();
+    fireEvent.click(await screen.findByRole("button", { name: "common.save" }));
+
+    expect(await screen.findByRole("button", { name: "editor.drawing.unavailable" })).toBeInTheDocument();
+    expect(mocks.uploadFile).not.toHaveBeenCalled();
+    expect(mocks.updateMemo).not.toHaveBeenCalled();
+  });
+
+  it("does not bind a copy to a memo archived while it was uploading", async () => {
+    const othersDrawing = create(AttachmentSchema, { ...drawing, creator: "users/other" });
+    const current = create(MemoSchema, { ...memo, attachments: [othersDrawing] });
+    mocks.getMemo.mockResolvedValueOnce(current).mockResolvedValue(create(MemoSchema, { ...current, state: State.ARCHIVED }));
+    handle.exportPng.mockResolvedValue(new Blob([await withScene()], { type: "image/png" }));
+    mocks.uploadFile.mockResolvedValue(create(AttachmentSchema, { name: "attachments/copy" }));
+    render(<DrawingViewer attachment={othersDrawing} memo={current} canEdit onClose={vi.fn()} onNoScene={vi.fn()} />);
+
+    await startEditing();
+    fireEvent.click(await screen.findByRole("button", { name: "editor.drawing.save-copy" }));
+
+    expect(await screen.findByRole("button", { name: "editor.drawing.unavailable" })).toBeInTheDocument();
+    expect(mocks.uploadFile).toHaveBeenCalledOnce();
+    expect(mocks.updateMemo).not.toHaveBeenCalled();
   });
 
   it("hands a file without a scene back to the image viewer", async () => {
