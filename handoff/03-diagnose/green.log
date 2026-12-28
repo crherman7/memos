@@ -1,0 +1,10 @@
+ WARN  Unsupported engine: wanted: {"node":">=24"} (current: {"node":"v22.24.0","pnpm":"11.0.1"})
+
+ RUN  v5.1.2 /home/agent/workspace/web
+
+
+ Test Files  3 passed (3)
+      Tests  36 passed (36)
+   Start at  13:29:43
+   Duration  3.67s (import 35%, tests 27%, environment 22%, transform 9%, setup 7%)
+

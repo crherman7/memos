@@ -1,0 +1,1860 @@
+┌   triage 
+│
+◇  Sandcastle Run ───────────────────────╮
+│                                        │
+│  Agent: triage                         │
+│  Sandbox: docker                       │
+│  Max iterations: 1                     │
+│  Branch: factory-triage-1798463945513  │
+│                                        │
+├────────────────────────────────────────╯
+│
+●  [triage] Iteration 1/1
+│
+◇  Setting up sandbox
+│
+[2K[1A[2K[1A[2K[G[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G│
+◆  Setting up sandbox
+│
+│  mkdir -p '/home/agent/.claude' '/home/agent/.claude/skills' && chown 501:20 '/home/agent/.claude' '/home/agent/.claude/skills'
+│  git config --global --add safe.directory '*' && go mod download && export COREPACK_ENABLE_DOWNLOAD_PROMPT=0 && corepack enable --install-directory /opt/mise-data/shims && cd web && pnpm install --frozen-lockfile
+│
+◆  [triage] Agent started
+│
+◇  Bash(cd /home/agent/workspace; git log --oneline -1; ls; ls docs docs/agents docs/design 2>/dev/null; cat GLOSSARY.md 2>/dev/null | head; cat web/src/hooks/useCanManageMemo.ts; cat web/src/components/MemoView/MemoView.tsx; rg -n "useCanManageMemo|readonly|readOnly" web/src --glob '!types/**')
+│
+◇  Bash(cd /home/agent/workspace; cat CONTEXT.md; cat web/src/components/MemoView/MemoView.tsx | sed -n 40,400p)
+│
+◇  Bash(cd /home/agent/workspace; rg -n "useCanManageMemo|readonly|readOnly|State\.ARCHIVED" web/src --glob '!types/**' --glob '!locales/**')
+│
+◇  Bash(cd /home/agent/workspace/web/src; cat components/MemoView/components/MemoBody.tsx components/MemoView/hooks/useMemoHandlers.ts components/MemoView/components/MemoHeader.tsx; sed -n 40,200p components/MemoActionMenu/MemoActionMenu.tsx; sed -n 100,300p components/MemoEditor/MemoEditor.tsx)
+│
+◇  Bash(cd /home/agent/workspace/web/src; ls components/MemoEditor components/MemoEditor/view; cat components/MemoEditor/README.md; sed -n 1,200p components/MemoDetailSidebar/MemoDetailSidebar.tsx | sed -n 100,200p; sed -n 130,300p pages/MemoDetail.tsx)
+│
+◇  Bash(cd /home/agent/workspace/web/src; rg -n "drawings|canEdit|drawingContext|DrawingSheet" components --glob '!types/**'; rg -n "ARCHIVED|Archived" ../../server/api ../../core ../../store --glob '*.go' --glob '!*_test.go' | head -50; rg -n "ValidateMemoWriteSnapshot" -A30 ../../store/memo*.go | head -60; ls ../tests | rg -i "memo|archiv|drawing")
+│
+◇  Bash(cd /home/agent/workspace/web/src; cat components/MemoView/hooks/useMemoHandlers.ts; sed -n 95,175p components/MemoView/components/MemoHeader.tsx)
+│
+◇  Bash(cd /home/agent/workspace/web/src; sed -n 55,200p components/MemoActionMenu/MemoActionMenu.tsx)
+│
+◇  Bash(cd /home/agent/workspace/web/src; sed -n 120,330p components/MemoEditor/MemoEditor.tsx)
+│
+◇  Bash(cd /home/agent/workspace/web/src; sed -n 130,300p pages/MemoDetail.tsx; cat ../tests/can-manage-memo.test.ts)
+│
+◇  Bash(cd /home/agent/workspace; rg -n -i "archiv" docs web/src/components/MemoEditor/README.md server/api/memo_service.go server/api/reaction*.go server/api/memo_update_helpers.go proto/api/v1/memo_service.proto README.md | head -50; rg -n "openEditor|MemoViewHandle" web/src --glob '!types/**' | rg -v "MemoView/MemoView.tsx"; rg -n "MemoView\b|<MemoView|<MemoPreview|MemoEditor name=" web/src --glob '*.tsx' | head -40; sed -n 95,125p web/src/components/DrawingSheet/DrawingViewer.tsx)
+│
+◇  Bash(cd /home/agent/workspace; rg -n "<MemoEditor\b" -A3 web/src --glob '*.tsx'; rg -n "ARCHIVED|readonly|canComment|MemoView|isArchived|state" web/src/components/MemoCommentSection.tsx web/src/components/MemoView/components/MemoCommentListView.tsx | head -30; cat web/tests/memo-body-compact.test.tsx web/tests/memo-editor-view.test.tsx | head -200; ls web/node_modules | head -3; cat web/vite.config.mts | rg -n -A8 "test:")
+│
+◇  Bash(cd /home/agent/workspace; cat web/tests/memo-pinned-mark.test.tsx web/tests/memo-selection.test.tsx | head -150; cat web/tests/memo-content-view.test.tsx | rg -n -i "task|checkbox" | head)
+│
+│  I've located the permission check behind the bug. Now I'm writing a throwaway test to reproduce it before classifying.
+│
+◇  Bash(cd /home/agent/workspace; git status --short; cat > web/tests/zz_probe_archived.test.tsx <<'EOF'
+│  import { create } from "@bufbuild/protobuf";
+│  import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+│  import { fireEvent, render, waitFor } from "@testing-library/react";
+│  import { MemoryRouter } from "react-router-dom";
+│  import { expect, it, vi } from "vitest";
+│  import { MemoEditor } from "@/components/MemoEditor/MemoEditor";
+│  import { memoKeys } from "@/hooks/useMemoQueries";
+│  import { State } from "@/types/proto/api/common_pb";
+│  import { MemoSchema } from "@/types/proto/api/memo_service_pb";
+│
+│  const api = vi.hoisted(() => ({ getMemo: vi.fn(), updateMemo: vi.fn() }));
+│  vi.mock("@/connect", () => ({ memoServiceClient: api }));
+│  vi.mock("@/hooks/useCurrentUser", () => ({ default: () => ({ name: "users/alice" }) }));
+│  vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ userTagsSetting: undefined }) }));
+│  vi.mock("@/contexts/SpaceContext", () => ({ useSpaceRole: () => undefined }));
+│  vi.mock("@/contexts/ViewContext", () => ({ useLinkPreviewEnabled: () => false }));
+│  vi.mock("@/contexts/MemoFilterContext", async (o) => ({
+│    ...(await o<typeof import("@/contexts/MemoFilterContext")>()),
+│    useMemoFilterContext: () => ({ getFiltersByFactor: () => [], addFilter: vi.fn(), removeFilter: vi.fn() }),
+│  }));
+│  vi.mock("@/contexts/MentionResolutionContext", () => ({ useResolvedMentionUsernames: () => new Set<string>() }));
+│  vi.mock("@/hooks/useNavigateTo", () => ({ default: () => vi.fn() }));
+│
+│  it("archived memo task checkbox is read-only", async () => {
+│    const memo = create(MemoSchema, { name: "memos/1", creator: "users/alice", state: State.ARCHIVED, content: "- [ ] Task" });
+│    api.getMemo.mockResolvedValue(memo);
+│    api.updateMemo.mockResolvedValue(memo);
+│    const client = new QueryClient();
+│    client.setQueryData(memoKeys.detail(memo.name), memo);
+│    const { container } = render(
+│      <QueryClientProvider client={client}>
+│        <MemoryRouter>
+│          <MemoEditor name={memo.name} />
+│        </MemoryRouter>
+│      </QueryClientProvider>,
+│    );
+│    const box = await waitFor(() => {
+│      const el = container.querySelector<HTMLInputElement>("input.mbe-checkbox");
+│      expect(el).not.toBeNull();
+│      return el!;
+│    });
+│    fireEvent.mouseDown(box);
+│    await new Promise((r) => setTimeout(r, 200));
+│    console.log("disabled:", box.disabled, "updateMemo calls:", JSON.stringify(api.updateMemo.mock.calls.map((c) => c[0].memo.content)));
+│    expect(api.updateMemo).not.toHaveBeenCalled();
+│  });
+│  EOF
+│  H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6839/repo/.factory-output/0eefbf34-06fe-4e2f-84b3-95eb96f60523/handoff/01-triage; mkdir -p $H; cp web/tests/zz_probe_archived.test.tsx $H/probe.test.tsx; cd web; pnpm exec vitest run tests/zz_probe_archived.test.tsx > $H/probe.log 2>&1; echo EXIT $?; head -c 3000 $H/probe.log; rm tests/zz_probe_archived.test.tsx; git status --short
+│  cd ..; cat server/api/memo_service.go | rg -n "Archived|parent" | head -20; rg -n "Archived|RowStatus" store/memo_comment.go server/api/memo_service_comments.go 2>/dev/null; rg -n "doubleClickEdit|double-click" web/src/locales/en.json; sed -n 20,60p web/src/components/MemoMetadata/Attachment/AttachmentListView.tsx | head -5; sed -n 105,130p web/src/components/PreviewImageDialog.tsx)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 20,45p server/api/memo_service_comments.go; rg -n "func \(s \*APIV1Service\) UpdateMemo\b" -A90 server/api/memo_service*.go | rg -n -i "parent|archiv|comment|RowStatus"; rg -n -i "ARCHIVED" server/mcp --glob '!*_test.go' | head; rg -n "ARCHIVED|Archived" web/tests/memo-action-menu.test.tsx web/tests/memo-detail-sidebar.test.tsx | head; rg -n "readonly" -B2 -A3 web/src/components/MemoActionMenu/MemoActionMenu.tsx | head -12; sed -n 25,45p web/src/components/MemoReactionListView/hooks.ts)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 390,430p store/memo.go; rg -n "UpdateMemo\(ctx context" server/api; rg -n "Parent" server/api/memo_update_helpers.go server/api/memo_service_updates.go 2>/dev/null; rg -n "MemoWriteSnapshot struct" -A20 store/memo.go)
+│
+◇  Bash(H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6839/repo/.factory-output/0eefbf34-06fe-4e2f-84b3-95eb96f60523/handoff/01-triage
+│  python3 - "$H" <<'EOF'
+│  import sys
+│  H=sys.argv[1]
+│  summary="""bug / ready-for-agent. Reproduced at ce2bd2cc: ticking a task in an ARCHIVED memo's body as its creator calls UpdateMemo ("- [ ] Task" -> "- [x] Task"; vitest probe, exit 1). Cause: `useCanManageMemo` (web/src/hooks/useCanManageMemo.ts:11-16) applies the State.NORMAL check only to the Space-admin branch. `MemoEditorView` (MemoEditor.tsx:134,147) uses it for checkboxes; `MemoView` (MemoView.tsx:62) derives `readonly` from it for double-click edit, drawing edit (MemoBody.tsx:87) and image annotation (MemoView.tsx:238). The last three are confirmed by code reading only. Trap: do not just make the hook return false for archived memos; that `readonly` also gates Restore/Delete (MemoActionMenu.tsx:127) and batch selection (MemoView.tsx:259). Body writability needs its own state check. Small web-only change, no spec, proto or schema work. Open for grill: (1) should comment cards under an archived memo be read-only too (the issue says comments can't be edited, but code suggests they can; UNVERIFIED); (2) is backend enforcement in scope (the API accepts archived updates); (3) what happens to an editor or drawing sheet already open when the memo becomes archived."""
+│  doc=f"""# triage handoff
+│  Status: passed: bug reproduced; classified bug / ready-for-agent.
+│
+│  ## Summary
+│  {summary}
+│
+│  ## Intent
+│  Establish whether archived memos can be edited in place from the card body, locate the cause, and brief a fix that makes an archived memo's body read-only until restored, without breaking Restore/Delete.
+│
+│  ## Decisions
+│  | decision | source | how to reverse | cost to reverse |
+│  |---|---|---|---|
+│  | Category `bug` | issue: "an archived memo's body is read-only until the memo is restored, consistent with the other archive actions"; MemoDetailSidebar.tsx:115 already gates Edit on `State.NORMAL`; probe.log | reclassify | low |
+│  | State `ready-for-agent` (no spec) | reproduced; web-only, a few lines plus tests | change state | low |
+│  | Brief scopes to the web UI; backend acceptance of archived updates is left as open question 2, not decided here | issue: "the card body should ignore task toggles, inline editing, and drawing edits"; store/memo.go:375 deliberately allows ARCHIVED | grill widens scope | low |
+│
+│  Rejected: `ready-for-human` (no breaking or security-sensitive change needed for the stated expectation).
+│
+│  ## Constraints
+│  - Restore and Delete must stay in an archived memo's menu for creator/instance admin. `MemoActionMenu.tsx:127` returns only Open/Copy when `readonly`, so `useCanManageMemo` returning false for archived, or `MemoView`'s `readonly` becoming true, would regress this.
+│  - Batch selection on the Archived page depends on `!readonly` (MemoView.tsx:259).
+│  - `useCanManageMemo` is also used by MemoDetail.tsx:137 (Space-admin visit tracking) and MemoDetailSidebar.tsx:114.
+│  - Reactions are already gated for archived memos (MemoReactionListView/hooks.ts:33); leave them.
+│  - Do not fetch or search upstream (fork rule).
+│
+│  ## Files
+│  Read (none modified in the final tree):
+│  - web/src/hooks/useCanManageMemo.ts:8-17: permission hook, the cause
+│  - web/src/components/MemoEditor/MemoEditor.tsx:131-156: view mode, task toggle gate
+│  - web/src/components/MemoView/MemoView.tsx:59-63,215,238,259: isArchived, readonly, consumers
+│  - web/src/components/MemoView/components/MemoBody.tsx:50-97: inline editor, MemoEditor view, gallery drawings
+│  - web/src/components/MemoView/hooks/useMemoHandlers.ts:29-37: double-click gate
+│  - web/src/components/MemoView/components/MemoHeader.tsx:101-156: action menu wiring
+│  - web/src/components/MemoActionMenu/MemoActionMenu.tsx:126-150: readonly vs archived menus
+│  - web/src/components/MemoDetailSidebar/MemoDetailSidebar.tsx:114-115: existing NORMAL gate
+│  - web/src/components/DrawingSheet/DrawingViewer.tsx:75,101,125: canEdit; save path does not check memo state
+│  - web/src/components/PreviewImageDialog.tsx:113-114: annotation gated on canEdit
+│  - web/src/components/MemoCommentSection.tsx:35,116: comment create gate; comment cards are plain MemoView
+│  - server/api/memo_service_comments.go:33: server refuses new comments on archived parent
+│  - store/memo.go:360-379: writes allowed for NORMAL and ARCHIVED
+│
+│  ## Evidence
+│  - Probe (copy: `probe.test.tsx` here). To rerun: `cp <this dir>/probe.test.tsx web/tests/zz_probe_archived.test.tsx && cd web && pnpm exec vitest run tests/zz_probe_archived.test.tsx`. Exit 1, 1 failed: `disabled: false updateMemo calls: ["- [x] Task"]`. Full log: `probe.log`. The probe was removed from the worktree afterwards.
+│  - The run printed an engine warning (wanted node >=24, have v22.24.0); the test ran normally.
+│  - Existing-work search: `rg -i archiv` over docs/, the MemoEditor README and server/api; `ls web/tests`; existing archived tests are memo-action-menu.test.tsx:128 and memo-detail-sidebar.test.tsx:225-250. No tracked work for this in the searched files. Tracker/GitHub not searched (factory rule and no credentials): a limitation, not a "no match".
+│
+│  ## Open questions
+│  See Stage output. UNVERIFIED: double-click editing, drawing edit and image annotation on archived memos (code reading only; no browser run); whether comment cards under an archived memo are editable end to end.
+│
+│  ## Failed attempts
+│  None. (One `rg` named a nonexistent proto path; harmless.)
+│
+│  ## Next stage must
+│  Settle the three open questions from sources, keeping the Restore/Delete and batch-selection constraints.
+│
+│  ## Stage output
+│  > *This was generated by AI during triage.*
+│
+│  **Category:** bug. **State:** ready-for-agent. **Complexity:** small (web only). **Spec needed:** no.
+│
+│  **Reproduction.** As the creator, archive a memo containing `- [ ] Task`, open Archived, click the checkbox: `UpdateMemo` is sent. Red-capable command and output are under Evidence. Double-click edit: MemoView.tsx:62 -> useMemoHandlers.ts:31-35 -> MemoBody.tsx:50. Drawing edit: MemoBody.tsx:87. Image annotation: MemoView.tsx:238.
+│
+│  **Cause.** useCanManageMemo.ts:11-16 ignores `memo.state` for creator and instance admin, and the body uses "can manage" as "can write the body". "Can manage" must stay true for Restore/Delete.
+│
+│  ### Brief
+│  **Goal.** An archived memo's body is read-only until restored.
+│
+│  **Acceptance criteria** (for creator and instance admin, on the Archived page and the detail page):
+│  1. Task checkboxes are not interactive and no `UpdateMemo` is sent.
+│  2. Double-click with "Double-click to edit" enabled opens no editor.
+│  3. Drawings open view-only (no Edit) and images offer no annotation.
+│  4. The action menu still offers Restore and Delete; batch selection on Archived still works.
+│  5. NORMAL memos behave as before, including Space-admin permissions; restoring makes the body writable again.
+│
+│  **Test seams.** `<MemoEditor name>` view mode as in web/tests/memo-editor-view.test.tsx (task toggle; probe.test.tsx is a starting point); `MemoView`/`MemoBody` level for double-click and drawing `canEdit`; web/tests/memo-action-menu.test.tsx:128 for the menu. Checks: vitest, `tsc --noEmit --skipLibCheck`, `biome check`. web/src/components/MemoEditor/README.md's view-mode line ("anyone who can manage the memo can tick tasks") should stay accurate.
+│
+│  **Out of scope.** Proto, schema and auth changes; reactions; new archive actions; backend rejection of archived updates (pending question 2).
+│
+│  ### Open questions for the grill
+│  1. **Are comment cards under an archived memo read-only too?** A comment's own state stays NORMAL, so a fix keyed on `memo.state` leaves its checkboxes, menu Edit and double-click active on the parent's detail page. The issue states comments "cannot be created or edited on an archived memo"; only creation is visibly blocked (MemoCommentSection.tsx:35, memo_service_comments.go:33), and no parent-state check appears in store/memo.go:360-430. Changes whether the fix must pass parent state to comment cards. Look: MemoCommentSection.tsx, MemoDetail.tsx, server UpdateMemo (memo_service.go:349, memo_update_helpers.go:54), server/api/test comment tests.
+│  2. **Should the server also reject content/attachment updates to archived memos?** Changes scope from web-only to a public API behaviour change (a blocking-class choice under the gate rule). Look: store/memo.go:375-379 (ARCHIVED explicitly allowed), proto/api docs, import step 6 in docs/design/memos-export-format.md:226, server/api/test.
+│  3. **What happens to an inline editor or drawing sheet already open when the memo becomes archived (another tab or live refresh)?** Gating `canOpenEditor` closes the editor mid-edit (MemoView.tsx:63-64); gating only entry points leaves it saveable. Look: MemoEditor/README.md and edit/EditSession.tsx (draft retention, stale edits), how a lost permission is handled today, DrawingViewer.tsx:70-105.
+│  """
+│  open(H+"/handoff.md","w").write(doc)
+│  print(len(summary))
+│  EOF
+│  git -C /home/agent/workspace status --short)
+│
+│  <result>{"status":"passed","summary":"bug / ready-for-agent. Reproduced at ce2bd2cc: ticking a task in an ARCHIVED memo's body as its creator calls UpdateMemo (\"- [ ] Task\" -> \"- [x] Task\"; vitest probe, exit 1). Cause: `useCanManageMemo` (web/src/hooks/useCanManageMemo.ts:11-16) applies the State.NORMAL check only to the Space-admin branch. `MemoEditorView` (MemoEditor.tsx:134,147) uses it for checkboxes; `MemoView` (MemoView.tsx:62) derives `readonly` from it for double-click edit, drawing edit (MemoBody.tsx:87) and image annotation (MemoView.tsx:238). The last three are confirmed by code reading only. Trap: do not just make the hook return false for archived memos; that `readonly` also gates Restore/Delete (MemoActionMenu.tsx:127) and batch selection (MemoView.tsx:259). Body writability needs its own state check. Small web-only change, no spec, proto or schema work. Open for grill: (1) should comment cards under an archived memo be read-only too (the issue says comments can't be edited, but code suggests they can; UNVERIFIED); (2) is backend enforcement in scope (the API accepts archived updates); (3) what happens to an editor or drawing sheet already open when the memo becomes archived.","findings":[]}</result>
+│
+●  [triage] Agent stopped
+│
+●  [triage] Capturing session
+│
+◇  Collecting commits
+│
+[2K[1A[2K[1A[2K[1A[2K[G│
+◆  Collecting commits
+│
+◆  [triage] Agent signaled completion after 1 iteration(s).
+│
+◆  Run complete: agent finished after 1 iteration(s).
+│
+│  Context window: 105k
+┌   griller 
+│
+◇  Sandcastle Run ──────────────────────╮
+│                                       │
+│  Agent: griller                       │
+│  Sandbox: docker                      │
+│  Max iterations: 1                    │
+│  Branch: factory-grill-1798464072026  │
+│                                       │
+├───────────────────────────────────────╯
+│
+●  [griller] Iteration 1/1
+│
+◇  Setting up sandbox
+│
+[2K[1A[2K[1A[2K[G[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G│
+◆  Setting up sandbox
+│
+│  mkdir -p '/home/agent/.claude' '/home/agent/.claude/skills' && chown 501:20 '/home/agent/.claude' '/home/agent/.claude/skills'
+│  git config --global --add safe.directory '*' && go mod download && export COREPACK_ENABLE_DOWNLOAD_PROMPT=0 && corepack enable --install-directory /opt/mise-data/shims && cd web && pnpm install --frozen-lockfile
+│
+◆  [griller] Agent started
+│
+◇  Bash(cd /home/agent/workspace; git rev-parse HEAD; git status --short; D=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6839/repo/.factory-output/0eefbf34-06fe-4e2f-84b3-95eb96f60523/handoff; ls $D $D/02-grill; cat web/src/hooks/useCanManageMemo.ts; rg -n "useCanManageMemo|readonly" web/src --glob '!types/**' --glob '!locales/**')
+│
+◇  Bash(cd /home/agent/workspace/web/src; cat components/MemoView/MemoView.tsx; cat components/MemoCommentSection.tsx; cat components/MemoEditor/README.md)
+│
+◇  Bash(cd /home/agent/workspace/web/src/components; sed -n 55,300p MemoView/MemoView.tsx)
+│
+◇  Bash(cd /home/agent/workspace/web/src/components; cat MemoCommentSection.tsx MemoEditor/README.md)
+│
+◇  Bash(cd /home/agent/workspace/web/src/components; sed -n 100,200p MemoEditor/MemoEditor.tsx; cat MemoView/components/MemoBody.tsx; sed -n 60,160p DrawingSheet/DrawingViewer.tsx)
+│
+◇  Bash(mkdir -p /Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6839/repo/.factory-output/0eefbf34-06fe-4e2f-84b3-95eb96f60523/handoff/02-grill/answers; cd /home/agent/workspace; rg -n "openEditor|MemoEditor$|<MemoEditor|<MemoContentView|<DrawingViewer|<PreviewImageDialog|onTaskToggle|<AttachmentGallery" web/src -g '*.tsx' | head -60)
+│
+◇  Agent(Q1 comment cards under archived memo)
+│
+◇  Bash(cd /home/agent/workspace; cat web/src/components/MemoCommentSection.tsx web/src/pages/MemoDetail.tsx; ls server/api server/api/test store docs web/src/components web/src/components/MemoView web/src/components/MemoView/*; )
+│
+◇  Bash(cd /home/agent/workspace; grep -rniE "archiv" server store web/src docs proto/api README.md *.md --include=* -I --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=gen --exclude-dir=locales --exclude-dir=types --exclude=*.pb.* --exclude=*.sql | cut -c1-220)
+│
+◇  Agent(Q2 server rejection of archived updates)
+│
+◇  Bash(cd /home/agent/workspace; grep -rniE "archiv" server/api store web/src docs -I --include=*.go --include=*.ts --include=*.tsx --include=*.md --exclude-dir=locales --exclude-dir=types --exclude=*.sql | grep -viE "user_service_memo_(export|import|transfer)|export_test|memo archive|zip" | cut -c1-200)
+│
+◇  Bash(cd /home/agent/workspace; grep -rniE "archiv" --include=*.go --include=*.proto --include=*.md --include=*.ts --include=*.tsx . --exclude-dir=node_modules --exclude-dir=.factory-output --exclude-dir=.git --exclude-dir=gen --exclude-dir=types -I | grep -vE "locales|_pb\.ts|\.pb\." )
+│
+◇  Bash(cd /home/agent/workspace; cat store/memo_comment.go server/api/reaction_service.go; cat server/api/memo_update_helpers.go server/api/memo_access.go; cat server/api/memo_service_comments.go)
+│
+◇  Bash(cd /home/agent/workspace; grep -rn "ValidateMemoWriteSnapshot\|MemoWriteSnapshot\|RowStatus(\|store.Archived" --include=*.go . | head -80; ls . docs server/router/api/v1 store)
+│
+◇  Agent(Q3 editor open while memo archived)
+│
+◇  Bash(cd /home/agent/workspace; cat web/src/hooks/useCanManageMemo.ts; cat web/src/components/MemoView/MemoView.tsx web/src/components/MemoView/components/MemoCommentListView.tsx; ls web/src/components/MemoActionMenu web/src/components/MemoReactionListView; cat web/src/components/MemoActionMenu/MemoActionMenu.tsx; grep -rnE "isArchived|State\.ARCHIVED|readonly" web/src --include=*.ts* | grep -v types/proto)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 200,460p store/memo.go; cat server/api/memo_update_helpers.go; ls docs/design server/api server/api/test; cat CONTEXT.md)
+│
+◇  Bash(cd /home/agent/workspace/web/src/components; cat MemoView/MemoView.tsx | sed -n 40,400p)
+│
+◇  Bash(cd /home/agent/workspace/web; cat src/components/MemoView/MemoView.tsx src/components/MemoView/components/MemoHeader.tsx; ls src/components/MemoView src/components/MemoView/* src/components/MemoEditor src/components/MemoEditor/* src/components/DrawingSheet src/components/MemoMetadata/Attachment tests)
+│
+◇  Bash(cd /home/agent/workspace; grep -rniE "archiv" docs proto/api server/api/*.go server/mcp* internal web/src core/memoexport store/test/memo_write_policy_test.go --include=* -I --exclude-dir=locales --exclude-dir=types --exclude-dir=gen --exclude=*_pb.ts --exclude=*.pb.go --exclude=*.yaml --exclude=en.json | grep -v "memos-archive" | cut -c1-220)
+│
+◇  Bash(cd /home/agent/workspace/web/src; cat components/MemoActionMenu/MemoActionMenu.tsx; grep -rnE "isArchived|State\.ARCHIVED|readonly" --include=*.ts* . | grep -v types/proto)
+│
+◇  Bash(cd /home/agent/workspace/web/src; cat components/MemoEditor/README.md; grep -rnE "ARCHIVED|State\.Archived|isArchived|readonly|readOnly" --include=*.ts* components hooks contexts pages layouts lib utils 2>/dev/null | grep -v "types/proto" )
+│
+◇  Bash(cd /home/agent/workspace; cat server/api/memo_service.go | sed -n '/func (s \*APIService) UpdateMemo/,/func (s \*APIService) DeleteMemo/p' | head -150; grep -n "func (s \*APIService)\|resolveMemoCommentParent\|Archived\|RowStatus" server/api/memo_service.go server/api/memo_attachment_service.go server/api/memo_relation_service.go server/api/memo_share_service.go server/api/memo_create_helpers.go)
+│
+◇  Agent(Q4 all body write entry points)
+│
+◇  Bash(cd /home/agent/workspace; grep -rniE "outbox|offline" web/src server --include=*.ts --include=*.tsx --include=*.go -l | head -30; grep -rn "UpdateMemo\b\|UpdateMemo(\|SetMemoAttachments\|SetMemoRelations\|UpdateMemoRequest" --include=*.go --include=*.ts --include=*.tsx server web/src internal core cmd scripts | grep -v "_pb\|\.pb\|proto/gen\|types/proto"; find . -ipath '*mcp*' -not -path '*/node_modules/*' | head)
+│
+◇  Bash(cd /home/agent/workspace/web/src/components; cat MemoView/components/MemoHeader.tsx)
+│
+◇  Bash(cd /home/agent/workspace/web/src/components; cat MemoEditor/README.md)
+│
+◇  Bash(cd /home/agent/workspace/web; ls -R src/components/MemoEditor src/components/DrawingSheet src/components/MemoMetadata/Attachment src/components/MemoView tests; grep -rlniE "drawing" src/components src/hooks | head -30)
+│
+◇  Bash(cd /home/agent/workspace; grep -rniE "archiv" server/api/test/*.go server/api/*_test.go store/test store/*_test.go | grep -iE "comment|parent|reaction|cannot|precondition|update" | cut -c1-200; grep -rniE "comment on an archived|archived (memo|context|parent)|ContextRowStatus|RowStatus" store --include=*.go | grep -viE "_test|migration" | cut -c1-200; grep -rniE "archiv" docs | cut -c1-200; grep -rniE "archiv.*comment|comment.*archiv" --include=*.proto --include=*.md --include=*.go --include=*.ts* . 2>/dev/null | grep -v node_modules | grep -v "/gen/\|types/proto" | cut -c1-200)
+│
+◇  Bash(cd /home/agent/workspace; f=/home/agent/.claude/projects/-home-agent-workspace/e6c5120c-aeea-4e06-aaab-0faf28185e4a/tool-results/bp1qcyxlh.txt; grep -vE "semantic-search|memo-export|memos-export|attachment-filters" $f | sed -n 1,200p | cut -c1-260)
+│
+◇  Bash(cd /home/agent/workspace/web/src; grep -rnE "ARCHIVED|State\.Archived|isArchived|readonly|readOnly|useCanManageMemo|canManage|canEdit" components hooks contexts pages layouts lib utils)
+│
+◇  Agent(Q5 archived memos pending in outbox)
+│
+◇  Bash(cd /home/agent/workspace/web/src; grep -rnE "useUpdateMemo|updateMemo\b|updateMemo\(|UpdateMemo|MemoEditor\b|<MemoEditor|openEditor|useCanManageMemo|readonly|readOnly|PreviewImageDialog|DrawingViewer|AttachmentListView|MemoPanel|SetMemoAttachments|setMemoAttachments|useDeleteAttachment|deleteAttachment|updateAttachment|ARCHIVED" --include=*.ts --include=*.tsx . | grep -vE "^./types/proto|\.test\.|^./locales" )
+│
+◇  Bash(cd /home/agent/workspace; sed -n 345,540p server/api/memo_service.go; sed -n 15,70p server/api/memo_attachment_service.go; sed -n 190,290p server/api/memo_attachment_service.go; sed -n 15,45p server/api/memo_relation_service.go)
+│
+◇  Bash(cd /home/agent/workspace; grep -rnE "cannot comment on an archived|AllowArchivedComment|AllowOwnedArchived|allowArchivedComment|allowOwnedArchived|ValidateMemoCommentAuthorization|ContextRowStatus" server store core --include=*.go; grep -rnE "store\.Archived|State_ARCHIVED" server/api/*_test.go server/api/test/*.go | head -60)
+│
+◇  Bash(cd /home/agent/workspace/web/src; cat components/MemoEditor/MemoEditor.tsx components/MemoView/components/MemoBody.tsx hooks/useCanManageMemo.ts components/MemoView/hooks/useMemoHandlers.ts; sed -n 55,200p components/MemoActionMenu/MemoActionMenu.tsx; sed -n 75,130p components/MemoActionMenu/hooks.ts)
+│
+◇  Bash(cd /home/agent/workspace/web; ls src/lib/offline src/hooks tests; cat src/lib/offline/README.md; grep -rniE "archiv|RowStatus|State\.(ARCHIVED|NORMAL)" src --include=*.ts --include=*.tsx -l | grep -v types/proto; grep -rn "useOutbox\|outbox\.\(enqueue\|add\)\|enqueue" src --include=*.ts* | head -60)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 240,300p store/test/memo_write_policy_test.go; sed -n 280,480p server/api/user_service_memo_import.go; grep -rn "rpc UpdateMemo\b" -B6 proto/api/memo_service.proto; grep -niE -B2 -A2 "State state|archiv|row_status|NORMAL|ARCHIVED" proto/api/memo_service.proto proto/api/common.proto proto/api/attachment_service.proto)
+│
+◇  Bash(cd /home/agent/workspace/web/src/components/MemoEditor/edit; cat EditSession.tsx hooks/useAutoSave.ts hooks/useMemoInit.ts)
+│
+◇  Bash(cd /home/agent/workspace; grep -rniE "archiv" store/db/sqlite/memo.go store/db/sqlite/reaction.go store/reaction*.go store/memo*.go core/access; grep -n "archiv\|RowStatus" store/db/sqlite/memo*.go; cat store/reaction_policy.go; find docs -type f; grep -rliE "archiv" docs; grep -niE "archiv" proto/api/*.proto)
+│
+◇  Bash(cd /home/agent/workspace; cat docs/design/offline-mode.md | grep -niE -C2 "edit|replay|conflict|reject|state|outbox" | head -80; grep -niE "archiv|RowStatus|state|FailedPrecondition|PermissionDenied|reject" web/src/lib/offline/outbox*.ts)
+│
+◇  Bash(cd /home/agent/workspace/web/src; grep -rnE "useUpdateMemo|updateMemo\b|updateMemo\(|UpdateMemo\b|MemoEditor\b|openEditor|useCanManageMemo|readonly\b|readOnly|PreviewImageDialog|DrawingViewer|AttachmentListView|MemoPanel\b|SetMemoAttachments|setMemoAttachments|useDeleteAttachment|deleteAttachment|updateAttachment|ARCHIVED|memoServiceClient\.(update|set)|attachmentServiceClient\.|isArchived" --include=*.ts --include=*.tsx . | grep -vE "^\./(types/proto|locales)|\.test\.|:import |ReadonlyArray|readonly (string|number)\[" )
+│
+◇  Bash(cd /home/agent/workspace/web/src; cat lib/offline/outbox.ts)
+│
+◇  Bash(cd /home/agent/workspace/web/src/components; cat DrawingSheet/DrawingViewer.tsx; cat PreviewImageDialog.tsx | sed -n 105,135p; sed -n 545,580p PreviewImageDialog.tsx; sed -n 255,305p MemoMetadata/Attachment/AttachmentListView.tsx; cat MemoEditor/edit/hooks/useDrawing.ts)
+│
+◇  Bash(cd /home/agent/workspace/web/src; cat hooks/useOutbox.ts; cat components/MemoView/MemoView.tsx; cat hooks/useCanManageMemo.ts)
+│
+◇  Bash(cd /home/agent/workspace/web/src; grep -rnE "ARCHIVED|isArchived" --include=*.ts --include=*.tsx . | grep -v types/proto; grep -rn "updateMemo\|setMemoAttachments\|updateAttachment\|replaceAttachment\|useUpdateMemo" --include=*.ts* . | grep -v types/proto)
+│
+◇  Bash(cd /home/agent/workspace/web/src; cat components/MemoView/components/MemoHeader.tsx | sed -n 100,175p; cat components/MemoView/components/MemoBody.tsx | sed -n 20,100p; cat components/MemoView/hooks/useMemoHandlers.ts; cat components/MemoReactionListView/MemoReactionListView.tsx components/MemoReactionListView/hooks.ts; cat components/MemoView/components/MemoCommentListView.tsx; grep -rn "onEdit\|state" components/MemoDetailSidebar/*.tsx | head -30; grep -n "resolveMemoDetailOrigin" -A15 components/MemoView/navigation.ts)
+│
+◇  Bash(cd /home/agent/workspace/web; sed -n 1,200p tests/memo-access-transitions.test.tsx; cat tests/memo-editor-stale-edit-session.test.tsx tests/live-memo-refresh.test.tsx; grep -rniE "archiv" tests --include=*.ts* | grep -viE "notification" | head -60)
+│
+◇  Bash(cd /home/agent/workspace/web/src; cat -n components/MemoActionMenu/MemoActionMenu.tsx; cat -n components/MemoActionMenu/hooks.ts | sed -n 1,200p)
+│
+◇  Bash(cd /home/agent/workspace/web/src; cat -n hooks/useCanManageMemo.ts components/MemoView/MemoView.tsx)
+│
+◇  Bash(cd /home/agent/workspace; cat docs/design/drawing-annotation-and-recovery.md | grep -niE -C2 "archiv|replace|permission|read.only|server"| head -50; grep -niE "archiv|RowStatus|func " server/api/attachment_service_replace.go; sed -n 80,200p store/db/sqlite/attachment_delete.go; grep -rn "UpdateAttachment\|DeleteAttachment\b" server/api/attachment_service.go)
+│
+◇  Bash(cd /home/agent/workspace/web/src; sed -n 420,720p hooks/useMemoQueries.ts; grep -rnE "canQueueMemo|getPendingMemo|useUpdateMemo|updateMemo\(|useCreateMemo\b|createMemo\.mutate|useCreateMemoComment" --include=*.ts* . | grep -v types/proto)
+│
+◇  Bash(cd /home/agent/workspace; grep -rniE "archiv" server/router/api/v1/memo_service*.go server/router/api/v1/memo_*.go docs 2>/dev/null | grep -v _test | head -50; grep -rn "selection" web/src/components/PagedMemoList/PagedMemoList.tsx | grep -niE "archive|edit" | head -30; grep -rn "useLiveMemoRefresh" web/src | head)
+│
+◇  Bash(cd /home/agent/workspace/web/src/components; cat -n MemoView/components/MemoBody.tsx MemoView/components/MemoHeader.tsx MemoView/hooks/useMemoHandlers.ts; )
+│
+◇  Bash(cd /home/agent/workspace/web/src; cat -n components/MemoEditor/MemoEditor.tsx; cat -n pages/MemoDetail.tsx)
+│
+◇  Bash(cd /home/agent/workspace/web/src/components; cat -n MemoDetailSidebar/MemoDetailSidebar.tsx; cat -n MemoActionMenu/MemoActionMenu.tsx; cat -n MemoCommentSection.tsx)
+│
+◇  Bash(cd /home/agent/workspace/web/src/lib/offline; sed -n 60,330p outbox.ts)
+│
+◇  Bash(cd /home/agent/workspace/web/src/lib/offline; sed -n 330,800p outbox.ts)
+│
+◇  Bash(cd /home/agent/workspace/web/src/lib/offline; cat -n outbox-drain.ts)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 355,425p store/memo.go; sed -n 190,260p store/db/sqlite/memo_attachment.go; sed -n 465,600p server/api/memo_service.go; grep -n "func (s \*APIService) ListMemoComments" -A75 server/api/memo_service*.go)
+│
+◇  Bash(cd /home/agent/workspace/web/src; cat -n components/MemoEditor/edit/hooks/useMemoSave.ts | sed -n 55,170p; sed -n 155,285p components/MemoEditor/edit/services/memoService.ts; sed -n 40,150p hooks/useMemoQueries.ts)
+│
+◇  Bash(cd /home/agent/workspace/web/src; cat -n components/MemoEditor/MemoEditor.tsx | sed -n 40,300p)
+│
+◇  Bash(cd /home/agent/workspace/web/src; cat -n pages/MemoDetail.tsx)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 1285,1420p server/api/test/memo_service_test.go; sed -n 140,200p server/api/test/memo_service_test.go; sed -n 475,520p server/api/test/memo_export_test.go; grep -niE "archiv" docs/design/{multi-spaces,offline-mode,memos-export-format}.md; sed -n 36,60p proto/api/memo_service.proto; grep -rn "archived" web/src/locales/en.json)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 160,190p server/api/memo_attachment_service.go; grep -rn "AllowArchivedComment" --include=*.go . ; grep -rn "RejectsArchived\|[Aa]rchived comment\|archived memo\|archived parent" --include=*_test.go --include=*.go server store core | grep -v _pb)
+│
+◇  Bash(cd /home/agent/workspace/web/src; cat -n components/MemoPanel/MemoPanelList.tsx; cat -n contexts/GlobalMemoEditorContext.tsx | sed -n 80,187p; cat -n pages/Home.tsx | sed -n 75,105p)
+│
+◇  Bash(cd /home/agent/workspace; cat -n web/src/components/MemoView/components/MemoHeader.tsx | sed -n 150,330p; cat -n web/src/components/MemoView/components/SyncFailureNotice.tsx; cat -n web/src/components/MemoCommentSection.tsx; grep -n "usePendingComments\|State\.\|pending\|parentMemo\|MemoCommentSection" web/src/pages/MemoDetail.tsx; cat docs/design/offline-mode.md | grep -niE "archiv|comment|edit|pending|queued" )
+│
+◇  Bash(cd /home/agent/workspace/server; sed -n 70,135p api/test/memo_export_test.go; sed -n 405,520p api/test/memo_export_test.go; sed -n 560,600p api/test/memo_export_test.go; sed -n 740,860p api/test/memo_export_test.go)
+│
+◇  Bash(cd /home/agent/workspace/web/src; sed -n 660,760p hooks/useMemoQueries.ts; grep -n "onMutate\|onSuccess\|state\b\|ARCHIV\|removeMemo\|invalidate" hooks/useMemoQueries.ts | head -60; cat components/PagedMemoList/MemoSelectionContext.ts*; grep -n "editing\|eligible\|Editing" components/PagedMemoList/*.tsx; grep -rn "useMemoContextMenu" -A35 components/MemoActionMenu/*.ts | head -60)
+│
+◇  Bash(cd /home/agent/workspace; grep -rniE "ARCHIVED" web/tests web/src --include=*.test.ts* | grep -iE "comment|reaction|edit" | head -20; ls web/tests | head -50; grep -rn "ROUTES.ARCHIVED\|MemoDetail\b" web/src/router web/src/pages/Archived.tsx; sed -n 100,125p server/api/memo_relation_service.go; grep -n "archiv\|Archived\|RowStatus" server/api/memo_service_query.go server/api/memo_service_filter.go server/api/memo_batch_helpers.go)
+│
+◇  Bash(cd /home/agent/workspace/web/src; cat -n pages/Attachments.tsx | sed -n 35,300p; cat -n components/PreviewImageDialog.tsx | sed -n 40,200p; cat -n components/PreviewImageDialog.tsx | sed -n 440,597p)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 275,385p server/api/test/attachment_service_test.go; sed -n 360,470p server/fileserver/fileserver_test.go; sed -n 140,215p server/api/test/memo_service_test.go; sed -n 360,380p server/api/test/memo_share_service_test.go)
+│
+◇  Bash(cd /home/agent/workspace/web/src/components/MemoEditor/edit; cat hooks/useMemoSave.ts services/memoService.ts services/cacheService.ts; grep -n "restored\|memoChanged\|baseUpdateTime" -B2 -A6 initialState.ts)
+│
+◇  Bash(cd /home/agent/workspace; grep -niE "archiv" web/tests/outbox*.ts web/tests/memo-record-pending.test.ts web/tests/memo-action-menu.test.tsx web/tests/comment-scope.test.tsx web/tests/memo-comment-section.test.tsx web/tests/can-manage-memo.test.ts web/tests/use-memo-save.test.tsx web/tests/memo-save-queue.test.ts; grep -rniE "archiv" web/tests/offline; grep -rniE "archiv|row_status|rowstatus|Parent" server/router/api/v1/memo_service.go)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 160,240p web/src/lib/offline/outbox-drain.ts; sed -n 330,375p web/src/lib/offline/outbox-drain.ts; sed -n 460,520p web/src/lib/offline/outbox.ts; sed -n 741,800p docs/design/offline-mode.md)
+│
+◇  Bash(cd /home/agent/workspace/web/src/components; cat -n DrawingSheet/DrawingViewer.tsx; grep -nE "DrawingViewer|drawings|canEdit|onEdit|annotat|interface|memo" MemoMetadata/Attachment/AttachmentListView.tsx MemoMetadata/MemoMetadataRows.tsx)
+│
+◇  Bash(cd /home/agent/workspace; cat web/tests/memo-editor-stale-edit.test.ts | head -80; grep -n "Archived\|ARCHIVED\|func (s \*APIV1Service) UpdateMemo" -A3 server/router/api/v1/memo_service.go core/memo/*.go 2>/dev/null | head -50; grep -rn "openEditor\|MemoEditor" web/src/pages/MemoDetail.tsx web/src/components/MemoCommentSection.tsx web/src/components/AppSidebar/AppSidebar.tsx web/src/components/MemoDetailSidebar/MemoDetailSidebar.tsx; grep -n "state\|ARCHIVED\|useLive\|memo.changed\|invalidate" web/src/hooks/useLiveMemoRefresh.ts | head -30)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 80,115p server/mcp/catalog.go; sed -n 100,150p server/api/attachment_service_replace.go; sed -n 375,500p server/api/attachment_service.go; sed -n 86,130p docs/design/multi-spaces.md | grep -niE "manage|archiv|NORMAL"; grep -niE "archiv" docs/design/memos-export-format.md README.md AGENTS.md)
+│
+◇  Bash(cd /home/agent/workspace/web/src; grep -rnE "addEventListener\(\"keydown|onKeyDown|useHotkeys|useKeyboard|memoViewRef|MemoViewHandle|<MemoView\b|<MemoDetailSidebar|memoDetail\b|setMemoDetail|useRegisterMemoDetail" --include=*.tsx --include=*.ts . | grep -vE "\.test\.|types/proto"; grep -rn "doubleClickEdit" --include=*.ts* . | head)
+│
+◇  Bash(cd /home/agent/workspace/web/src; cat -n components/MemoActionMenu/hooks.ts components/MemoActionMenu/useMemoContextMenu.ts; grep -rnE "selection\.|eligible|useCanManageMemo|readonly" components/PagedMemoList/*.ts*; cat -n components/MemoPreview/MemoPreview.tsx | sed -n 25,80p)
+│
+◇  Bash(cd /home/agent/workspace/web/src/components/MemoEditor/edit; cat hooks/useMemoSave.ts)
+│
+◇  Bash(cd /home/agent/workspace/web/src; grep -rn "readonly\b\|readOnly" components/MemoView components/MemoContent components/DrawingSheet components/MemoActionMenu | head -40; grep -rniE "archiv" ../tests ../../web/e2e 2>/dev/null | head; grep -rn "State.ARCHIVED" ../tests 2>/dev/null | head)
+│
+◇  Bash(cd /home/agent/workspace/web/src/components/MemoEditor/edit; sed -n 120,330p services/memoService.ts)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 100,135p core/access/memo.go; sed -n 240,265p web/tests/memo-detail-sidebar.test.tsx; sed -n 28,55p web/tests/memo-comment-section.test.tsx; sed -n 195,225p web/tests/reaction-selector.test.tsx; sed -n 140,165p server/api/memo_service.go; grep -n "ReactionSelector\|MemoReactionListView\|archiv" -i web/src/components/MemoView/components/MemoBody.tsx web/src/components/MemoReactionListView/ReactionView.tsx web/src/components/MemoReactionListView/ReactionSelector.tsx)
+│
+◇  Bash(cd /home/agent/workspace/web/src; cat components/MemoEditor/edit/services/cacheService.ts | sed -n 1,200p; grep -n "restored\|memoChanged\|baseUpdateTime\|memoUpdateTimeKey" -B2 -A6 components/MemoEditor/edit/initialState.ts)
+│
+◇  Bash(cd /home/agent/workspace/web/src/components; cat -n PagedMemoList/MemoSelection.tsx | sed -n 25,300p)
+│
+◇  Bash(cd /home/agent/workspace/web/src; sed -n 560,650p hooks/useMemoQueries.ts; sed -n 25,75p components/PagedMemoList/MemoSelection.tsx; sed -n 55,100p components/MemoActionMenu/useMemoContextMenu.ts; cat components/DrawingSheet/DrawingSheet.tsx | grep -n "onClose\|onDone\|onDiscard\|discard\|dirty\|beforeunload" )
+│
+◇  Bash(cd /home/agent/workspace; ls server/router/api/v1/*memo* core 2>/dev/null; grep -rn "ARCHIVED\|Archived" --include=*.go server/router/api/v1/memo_service.go server/router/api/v1/memo_update*.go server/access core 2>/dev/null | grep -v _test | head -30; grep -n "getState\|useMemoByName\|placeholderData\|ARCHIVE" web/src/pages/Home.tsx web/src/pages/MemoDetail.tsx | head; grep -n "state: State\|State.NORMAL" web/src/pages/Home.tsx web/src/hooks/useMemoFilters.ts web/src/components/PagedMemoList/PagedMemoList.tsx)
+│
+◇  Bash(cd /home/agent/workspace/web/src/components; cat -n MemoMetadata/Attachment/AttachmentListView.tsx | sed -n 250,310p; cat -n PreviewImageDialog.tsx | sed -n 353,425p; grep -n "onEdit\|onClose\|mode\b\|keydown\|onKeyDown" DrawingSheet/DrawingSheet.tsx | head -30; cat -n AppSidebar/AppSidebar.tsx | sed -n 225,265p; grep -rn "openPreview\|PreviewImageDialog\|MemoView\b\|SearchResult\|updateMemo\|MemoEditor" AppSidebar/QuickFindDialog.tsx CalendarView MapView MemoPanel/MemoPanel.tsx MemoMetadata/Relation MemoView/components/MemoCommentListView.tsx MemoView/components/MemoParentStripView.tsx MemoView/components/SyncFailureNotice.tsx MemoReactionListView ActivityCalendar 2>/dev/null | grep -v ":import")
+│
+◇  Bash(cd /home/agent/workspace/web/src; grep -rnE "memoServiceClient\.[a-zA-Z]+|useUpdateMemo|updateMemo\(" --include=*.ts* . | grep -vE "\.test\.|types/proto|getMemo\b|listMemo" ; cat -n hooks/useMemoQueries.ts | sed -n 675,720p; grep -rn "useBatchMemo\|useBatchUpdate\|batch" components/PagedMemoList/MemoSelection.tsx | head; grep -rn "openEditor" --include=*.ts* . | grep -v test | grep -i "key\|shortcut"; grep -rn "metaKey\|ctrlKey" --include=*.ts* . | grep -v "\.test\." | grep -v "MemoEditor/"; grep -n "isCreatorOrInstanceAdmin\|canManageAttachment" -A6 utils/user.ts)
+│
+◇  Bash(cd /home/agent/workspace; grep -rln "func.*) UpdateMemo(" --include=*.go . | head; f=$(grep -rln "APIV1Service) UpdateMemo(" --include=*.go server | head -1); echo $f; n=$(grep -n "APIV1Service) UpdateMemo(" $f | cut -d: -f2); n=$(grep -n "APIV1Service) UpdateMemo(" $f | cut -d: -f1); sed -n "$n,$((n+90))p" $f | cat -n; grep -rn "Archived" core/access/memo*.go; grep -n "editing\|MemoEditor\|unmount\|keep" web/tests/memo-selection.test.tsx | head; sed -n 25,80p web/tests/memo-comment-section.test.tsx)
+│
+◇  Bash(cd /home/agent/workspace/web/src; sed -n 40,135p components/MemoCommentSection.tsx; sed -n 225,260p components/DrawingSheet/DrawingSheet.tsx; grep -n "archive\|Archive" components/PagedMemoList/MemoSelection.tsx | head; grep -n "key=\|getMemoKey\|memos.filter\|filter(" components/PagedMemoList/PagedMemoList.tsx | head -20)
+│
+◇  Bash(cd /home/agent/workspace/web/src; cat -n components/PagedMemoList/PagedMemoList.tsx | sed -n 180,340p; cat -n components/MemoView/components/MemoHeader.tsx | sed -n 40,150p; cat -n pages/Archived.tsx; sed -n 120,200p pages/MemoDetail.tsx)
+│
+◇  Bash(cd /home/agent/workspace; ls server/api/v1 server/router/api/v1 2>/dev/null | grep -i memo; grep -rnE "Archived|ARCHIVED|RowStatus" --include=*.go server store/memo*.go | grep -i memo | grep -v _test | grep -v "\.pb" | head -60)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 110,200p web/src/components/MemoActionMenu/MemoActionMenu.tsx; sed -n 112,140p web/src/components/MemoView/components/MemoHeader.tsx; sed -n 25,50p web/src/components/MemoView/hooks/useMemoHandlers.ts; sed -n 130,150p web/src/components/MemoEditor/MemoEditor.tsx; grep -rn "isArchived\|State.ARCHIVED" web/src/components/MemoEditor web/src/pages/MemoDetail.tsx web/src/components/MemoDetailSidebar 2>/dev/null)
+│
+◇  Bash(cd /home/agent/workspace; grep -n "func (s \*APIV1Service) UpdateMemo\b" -A110 server/api/memo_service.go; sed -n 262,285p web/src/components/PagedMemoList/PagedMemoList.tsx; sed -n 100,125p core/access/memo.go)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 135,200p server/api/test/memo_semantic_search_test.go; for f in $(grep -rlE "store\.Archived|State_ARCHIVED" --include=*_test.go server store core); do echo "== $f"; grep -nE "RowStatus: +(&archived|new\(store\.Archived\))|State_ARCHIVED|UpdateMemo\(.*RowStatus" $f; done; sed -n 1070,1100p store/test/memo_relation_test.go)
+│
+◇  Bash(cd /home/agent/workspace/server/api; sed -n 20,60p memo_service_comments.go; grep -n "CreateMemoComment\|parent\|Parent\|AllowArchived\|AlreadyExists" memo_service.go | head -50; sed -n 395,520p memo_service.go; sed -n 70,120p memo_update_helpers.go; grep -rn "AllowArchived\|allowArchivedComment\|ValidateMemoCommentAuthorization\|validateMemoAttachment.*true\|, true)" --include=*.go . ../../store | grep -v _test | grep -iE "archiv|comment" )
+│
+◇  Bash(cd /home/agent/workspace; grep -n "UpdateMemo\|Archived\|row_status\|\"state\"\|\"content\"\|CanWrite\|CanManage\|CanUpdate" server/api/memo_service.go | head -60; sed -n 55,90p web/tests/memo-selection.test.tsx; grep -n "archived\|Archived" docs/design/drawing-annotation-and-recovery.md; grep -n "discard\|leav\|unmount\|permission" docs/design/drawing-annotation-and-recovery.md | head -30)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 50,90p web/tests/memo-record-pending.test.ts; grep -nE "AlreadyExists|AlreadyExist|lost|state: State" web/tests/outbox-drain.test.ts | head -30; grep -n "isPending\|pending\|useCanManageMemo\|State\." web/src/components/MemoView/components/MemoBody.tsx web/src/components/MemoContent/*.tsx | head -30; grep -n "handleTaskToggle" -B8 web/src/components/MemoEditor/MemoEditor.tsx)
+│
+◇  Bash(cd /home/agent/workspace/web/src; cat -n pages/Explore.tsx pages/Archived.tsx; grep -rnE "<MemoContentView|<MemoPanelList|<AttachmentGallery|<MemoBody|<PreviewImageDialog|<AttachmentListEditor|<PagedMemoList|<MemoSelectionProvider" --include=*.tsx . | grep -v test; grep -rn "State\.\|state:" components/CalendarView components/MapView hooks/useMemoFilters* hooks/useMemoQueries.ts components/AppSidebar/QuickFindDialog.tsx pages/Home.tsx pages/MemoViews.tsx | head -30)
+│
+◇  Bash(cd /home/agent/workspace/server/api/test; sed -n 225,335p usage_limit_service_test.go; sed -n 1005,1030p memo_service_test.go; sed -n 1072,1095p memo_service_test.go;  sed -n 1300,1400p memo_service_test.go; sed -n 1615,1640p memo_service_test.go; grep -rn "State: State.ARCHIVED\|ARCHIVED" /home/agent/workspace/web/tests/memo-comment-section.test.tsx)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 346,540p server/api/memo_service.go)
+│
+◇  Bash(cd /home/agent/workspace/web/src; sed -n 660,680p components/MemoMetadata/Attachment/AttachmentListEditor.tsx; grep -rnE "state\b|State\." components/MemoEditor/edit lib/offline/outbox-drain.ts hooks/useOutbox.ts | grep -iE "State\.|memo\.state" | head; grep -rn "usePendingMemo\b" -A8 hooks/useOutbox.ts | head -30; sed -n 531,600p hooks/useMemoQueries.ts; grep -rnE "tabIndex|article" components/PagedMemoList components/ColumnGrid | head; grep -rn "useCanManageMemo\|readonly" --include=*.test.tsx ../tests ../src 2>/dev/null | head -20; ls ../tests | head -100)
+│
+◇  Bash(cd /home/agent/workspace; grep -n "canCreateComment =\|{showEditor &&\|<MemoView memo" web/src/components/MemoCommentSection.tsx; grep -n "const isArchived\|const readonly\|const canOpenEditor\|showCommentPreview =" web/src/components/MemoView/MemoView.tsx; grep -n "isComment\b\|isComment &&\|if (readonly)\|if (isArchived)\|handleEditMemoClick} icon\|An archived memo" web/src/components/MemoActionMenu/MemoActionMenu.tsx; grep -n "currentUser && !isArchived\|readonly={readonly}\|onEdit={openEditor}" web/src/components/MemoView/components/MemoHeader.tsx; grep -n "if (readonly) return" web/src/components/MemoView/hooks/useMemoHandlers.ts; grep -n "useInfiniteMemoComments(\|<MemoCommentSection\|parentStatus: Memo\|resolvedOrigin =" web/src/pages/MemoDetail.tsx; grep -n "export function useInfiniteMemoComments\|export function useMemoComments" -A20 web/src/hooks/useMemoQueries.ts; grep -n "func TestCreateCommentDoesNotReveal\|func TestListMemosComment\|func Test.*Archived.*Comment\|owner still cannot" server/api/test/memo_service_test.go; sed -n 1270,1285p server/api/test/memo_service_test.go; grep -n "ValidateReactionWriteParticipation\|ValidateReactionWithdrawal" store/db/*/reaction*.go; grep -n "RowStatus\|func (s \*APIService) prepareMemoRelations" server/api/memo_relation_service.go)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 36,100p server/api/memo_service.go | cat -n; grep -n "func (s \*APIService) UpdateMemo\|RowStatus\|rchiv" server/api/memo_service.go; sed -n 360,385p store/memo.go; cd web/src; grep -n "state: State.NORMAL\|function buildPendingMemo\|export async function updateQueuedMemo\|export async function enqueueMemo\|if (memo.parent) record.parent\|const isHeld\|export const canQueueMemo" lib/offline/outbox.ts; grep -n "const pending = usePendingMemo\|canOpenEditor =\|const readonly\|const isArchived\|const selectable" components/MemoView/MemoView.tsx; grep -n "useMemoByName\|getPendingMemo\|useMemoRecord\|findMemoRecord" -A3 components/MemoEditor/MemoEditor.tsx components/MemoEditor/edit/EditSession.tsx hooks/useMemoQueries.ts | head -60; grep -n "memoArchived\|showPending" -r pages components | head)
+│
+◇  Bash(cd /home/agent/workspace; grep -n "Archived\|Normal" store/reaction_policy.go store/memo.go store/db/sqlite/reaction*.go store/db/sqlite/memo_share.go store/memo_delete_policy.go; sed -n 125,150p store/test/reaction_policy_test.go; grep -rn "func AllowsSpaceAdminManagement" -A8 store; grep -rn "AllowsSpaceAdminManagement\|authorizeMemoManagement(" server core | head; sed -n 100,110p docs/design/multi-spaces.md; sed -n 36,46p proto/api/CHANGELOG.md; grep -niE "changelog|behavior|breaking|api" AGENTS.md | head -20)
+│
+◇  Bash(cd /home/agent/workspace/web; cat -n tests/can-manage-memo.test.ts; grep -rnE "ARCHIVED" tests | head -40; cd src; grep -nE "state|ARCHIVED|outbox|readonly" components/MemoEditor/edit/hooks/useMemoSave.ts | head -40; sed -n 190,225p lib/offline/outbox-drain.ts; sed -n 470,485p components/PagedMemoList/PagedMemoList.tsx; grep -rn "explore\|EXPLORE" router/index.tsx; sed -n 55,80p components/MemoMetadata/Attachment/AttachmentListView.tsx)
+│
+◇  Bash(cd /home/agent/workspace; grep -n "SAVED_FIELDS" -A14 web/src/components/MemoEditor/edit/services/memoService.ts | head -20; grep -n "Archive\|MemoActionMenu\|SidebarRow " web/src/components/MemoDetailSidebar/MemoDetailSidebar.tsx; grep -n "updated_ts" store/db/sqlite/memo.go store/migration/sqlite/LATEST.sql; grep -n "func (s \*APIService) authorizeMemoManagement" -A35 server/api/*.go; grep -n "unavailable\|canEdit\|permission\|changed" web/tests/drawing-viewer.test.tsx | head -30; grep -rn "editorOpen\|isEditing" web/tests/memo-view*.tsx web/tests/live* web/tests/memo-pinned* | head)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 118,155p web/tests/drawing-viewer.test.tsx; sed -n 205,300p web/src/components/MemoDetailSidebar/MemoDetailSidebar.tsx; grep -n "func (d \*DB) UpdateMemo" -A40 store/db/sqlite/memo.go | grep -n "updated\|UpdatedTs"; grep -n "TRIGGER" -A4 store/migration/sqlite/LATEST.sql | head; grep -n "func (s \*Store) UpdateMemo\b" -A20 store/memo.go; sed -n 440,470p web/src/hooks/useMemoQueries.ts; grep -n "patchMemoInCollectionQueries = \|function patchMemoInCollectionQueries" -A30 web/src/hooks/useMemoQueries.ts)
+│
+◇  Bash(cd /home/agent/workspace; grep -n "func ValidateMemoWriteSnapshot\|snapshot.RowStatus != Normal\|CreatingShare && snapshot.RowStatus" store/memo.go; grep -n "func (i \*memoImporter) replaceMemo\|Content:    &next.Content\|RowStatus:  &next.RowStatus\|applyMemoMutation" server/api/user_service_memo_import.go; grep -n 'replace updates in place\|replace updates the earlier\|func TestImportMemoExportCommentUnderAlreadyArchivedParent\|func buildArchiveFixture\|ImportMemosRequest_REPLACE, 1, 1\|require.Equal(t, int32(5), report.Updated' server/api/test/memo_export_test.go; grep -n 'archived := createMemo(peerCtx\|must not commit' server/api/test/memo_service_test.go; grep -n "wanted\b.*=\|updateMemo({\|async function resolveExisting" web/src/lib/offline/outbox-drain.ts; grep -n "updateMemoContent\b\|readonly\|isArchived" web/src/components/MemoView/components/MemoBody.tsx web/src/components/MemoView/MemoView.tsx | head; grep -n "Edit, delete, pin, archive\|Step 1\b\|| 1. Revision" docs/design/offline-mode.md; grep -n "manage NORMAL\|NORMAL. memos\|can also manage" proto/api/memo_service.proto; grep -n "Edit content or audience" docs/design/multi-spaces.md; grep -n "attachment_delete\|ValidateMemoWriteSnapshot" store/db/*/attachment*.go; grep -n "ErrMemoMutationConflict" -A2 server/api/common.go server/api/memo_attachment_service.go | head)
+│
+◇  Bash(cd /home/agent/workspace; grep -n "UpdatedTs\|updated_ts\|RowStatus\|func " store/db/sqlite/memo.go | sed -n 1,60p; grep -n "UpdateMemo" store/db/sqlite/*.go)
+│
+◇  Bash(cd /home/agent/workspace; grep -n "const FIELD_OF_PATH\|editedPaths:\|state: \"queued\",$\|if (discard && stored\|if (memo.parent) record\|export async function discardOutboxRecord" web/src/lib/offline/outbox.ts; grep -n "parent.RowStatus" -B1 server/api/memo_service_comments.go; grep -n "func ValidateMemoWriteSnapshot" -A18 store/memo.go | grep -n "Archived"; grep -n "MemoEditor\b.*name=\|<MemoEditor" -A3 web/src/components/MemoView/components/MemoBody.tsx; sed -n 370,395p server/api/memo_service.go)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 185,250p store/db/sqlite/memo_attachment.go; grep -n "RowStatus\|Archived" store/db/sqlite/memo_policy.go; grep -rn "row_status\|updated_ts" store/migration/sqlite/LATEST.sql | head)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 41,135p store/db/sqlite/memo_policy.go; grep -n "updated_ts" store/migration/mysql/LATEST.sql | head -3)
+│
+◇  Agent(Q6 archived state predicate convention)
+│
+◇  Agent(Q7 open drawing viewer on archive)
+│
+◇  Bash(cd /home/agent/workspace; grep -rnE "canEdit|DrawingViewer|AttachmentGallery|AttachmentListView|PreviewImageDialog|saveEdit" web/src web/tests 2>/dev/null; ls docs/design)
+│
+◇  Bash(cd /home/agent/workspace/web; grep -rnE "State\.(ARCHIVED|NORMAL|STATE_UNSPECIFIED)" src --include=*.ts --include=*.tsx | grep -v "types/proto"; echo ---; grep -rniE "isArchived|readonly|canEdit|writable|canWrite|canModify" src --include=*.ts --include=*.tsx | grep -v "types/proto")
+│
+◇  Bash(cd /home/agent/workspace/web; ls -R tests; echo ---; grep -rnE "MemoView|MemoEditor|AttachmentGallery|PreviewImageDialog|TaskListItem|Drawing|Annotat|dblclick|doubleClick|checkbox|State\b|state:" tests)
+│
+◇  Bash(cd /home/agent/workspace/web/src; cat -n components/DrawingSheet/DrawingViewer.tsx; cat -n components/MemoMetadata/Attachment/AttachmentListView.tsx | sed -n 255,305p; cat -n ../../docs/design/drawing-annotation-and-recovery.md)
+│
+◇  Bash(cd /home/agent/workspace/web/tests; grep -lE "MemoView|MemoEditor|MemoContentView|AttachmentGallery|PreviewImageDialog|AttachmentListView|DrawingViewer|MemoBody|MemoContent\b" *.ts* browser/* 2>/dev/null)
+│
+◇  Bash(cd /home/agent/workspace/web/src; cat -n components/PreviewImageDialog.tsx | sed -n 78,135p; cat -n components/PreviewImageDialog.tsx | sed -n 535,596p; cat -n components/MemoView/MemoView.tsx | sed -n 60,250p; cat -n components/MemoView/components/MemoBody.tsx; grep -rn "readonly\b\|readonly =\|isArchived\|ARCHIVED" components/MemoView components/MemoDetailSidebar pages/MemoDetail.tsx components/PagedMemoList pages/Archived.tsx utils/memo* helpers 2>/dev/null; grep -rn "const isCreatorOrInstanceAdmin\|function isCreatorOrInstanceAdmin" -A8 .)
+│
+◇  Bash(cd /home/agent/workspace/web; cat src/hooks/useCanManageMemo.ts; cat src/components/MemoView/MemoView.tsx | sed -n 50,250p; grep -rnE "useCanManageMemo|canManageMemo|isCreatorOrInstanceAdmin" src; grep -rnE "toggleTask|TaskList|taskToggle|onTaskToggle|annotat" src --include=*.ts* | grep -v types/proto | head -60)
+│
+◇  Bash(cd /home/agent/workspace/web/src; sed -n 115,175p components/MemoEditor/MemoEditor.tsx; cat components/MemoView/components/MemoBody.tsx components/MemoView/hooks/useMemoHandlers.ts; grep -rn "AttachmentGallery\|<PreviewImageDialog\|<MemoEditor\b\|<AttachmentListView\|<MemoView\b\|mode=\"view\"\|mode: \"view\"" . ; sed -n 105,130p components/PreviewImageDialog.tsx; sed -n 70,105p components/DrawingSheet/DrawingViewer.tsx)
+│
+◇  Bash(cd /home/agent/workspace/web/src; grep -rn "useCanManageMemo" -r . ; cat -n hooks/useCanManageMemo* 2>/dev/null; cat -n components/DrawingSheet/DrawingSheet.tsx; sed -n 120,145p ../tests/drawing-viewer.test.tsx)
+│
+◇  Bash(cd /home/agent/workspace/web/tests; grep -nE "onTaskToggle|taskToggle|checkbox|dblClick|doubleClick|dblclick|DoubleClick|[Aa]nnotat|canEdit|drawing\.edit|common\.edit|State\.|state:|MemoSchema|makeMemo|buildMemo|const memo\b|mode=|<(MemoView|MemoEditor|AttachmentGallery|PreviewImageDialog|AttachmentListView|DrawingViewer|MemoContentView|MemoBody|MemoContent)\b|useCanManageMemo" *.tsx browser/drawing.tsx)
+│
+◇  Bash(cd /home/agent/workspace; grep -rniE "archiv" web/src/hooks/useMemoQueries.ts web/src/hooks/useLiveMemoRefresh.ts web/src/hooks/useMemoFilters.ts web/src/components/PagedMemoList docs/design/drawing-annotation-and-recovery.md docs/design/offline-mode.md server/router/api/v1/memo_service.go server/router/api/v1/attachment_service.go; grep -rn "annotationSource\|setAnnotation" web/src/components/PreviewImageDialog.tsx; grep -n "useImagePreview" -r web/src; grep -n "useUpdateMemo = " -A60 web/src/hooks/useMemoQueries.ts)
+│
+◇  Bash(cd /home/agent/workspace/web/tests; grep -nE "import .*(MemoView|MemoEditor|MemoBody|AttachmentGallery|AttachmentListView|AttachmentRows|PreviewImageDialog|DrawingViewer|MemoContentView|MemoContent\b|useMemoHandlers|MemoCommentSection|PagedMemoList|MemoDetail\b|MemoPanelList|Attachments|AttachmentListEditor|Home)\b|vi\.mock\(\"@/components/(MemoView|MemoEditor|PreviewImageDialog|MemoMetadata|DrawingSheet)|await import\(\"@/(components|pages)" *.ts* browser/*.tsx)
+│
+◇  Bash(cd /home/agent/workspace/web/tests; grep -nE "onTaskToggle|taskToggle|\[[ x]\]|[\"'\`]checkbox|dblClick|doubleClick|dblclick|DoubleClick|[Aa]nnotat|canEdit|drawing\.edit|drawing\.annotate" *.ts* browser/*.tsx)
+│
+◇  Bash(cd /home/agent/workspace/web/src; cat -n components/DrawingSheet/DrawingSheet.tsx; sed -n 120,145p ../tests/drawing-viewer.test.tsx; cat -n components/MemoView/hooks/useImagePreview.ts)
+│
+◇  Bash(cd /home/agent/workspace; ls server; grep -rniE "archived" server/api/v1/memo_service*.go server/api/v1/attachment_service*.go server/api/v1/memo_attachment*.go server/api/v1/memo_update*.go 2>/dev/null | head -40; sed -n 200,290p web/src/hooks/useMemoQueries.ts; sed -n 600,640p web/src/hooks/useMemoQueries.ts; grep -rn "key={\|<MemoView" web/src/components/PagedMemoList web/src/pages/MemoDetail.tsx; grep -rn "AttachmentGallery\|drawings=" web/src/components/MemoDetailSidebar)
+│
+◇  Bash(cd /home/agent/workspace/web/tests; sed -n 40,135p memo-editor-view.test.tsx; echo ---BODY; sed -n 1,140p memo-body-compact.test.tsx; echo ---DV; sed -n 45,130p drawing-viewer.test.tsx; sed -n 300,370p drawing-viewer.test.tsx)
+│
+◇  Bash(cd /home/agent/workspace/web/tests; sed -n 30,130p preview-image-dialog.test.tsx; echo ---GAL; cat drawing-gallery.test.tsx; sed -n 1,60p attachment-gallery-keyboard.test.tsx; echo ---CV; sed -n 25,100p memo-content-view.test.tsx; echo; grep -nE "MemoSchema|state" memo-content-view.test.tsx memo-header-navigation.test.tsx can-manage-memo.test.ts memo-detail-sidebar.test.tsx paged-memo-list.test.tsx preview-image-dialog.test.tsx drawing*.test.tsx attachment-gallery-keyboard.test.tsx)
+│
+◇  Bash(cd /home/agent/workspace/web/src/components/DrawingSheet; grep -nE "onDone|onEdit|mode|const commit|const submit|async function|useEffect|useEffectEvent|readOnly" DrawingSheet.tsx)
+│
+◇  Bash(cd /home/agent/workspace/web/src; grep -n "readonly\|isArchived\|canManage\|onEdit\|openEditor" components/MemoView/components/MemoHeader.tsx pages/MemoDetail.tsx components/MemoActionMenu/MemoActionMenu.tsx; sed -n 125,165p components/MemoEditor/view/MemoContentView.tsx)
+│
+◇  Bash(cd /home/agent/workspace; sed -n 120,145p web/tests/drawing-viewer.test.tsx; cat -n web/src/components/MemoView/hooks/useImagePreview.ts; grep -rniE "archived" server/api/v1/*memo* server/api/v1/*attachment* | grep -v _test | head -40; grep -rn "state: State.NORMAL\|State.ARCHIVED" web/src/hooks/useMemoQueries.ts web/src/components/MemoDetailSidebar web/src/hooks/useLive*)
+│
+◇  Bash(cd /home/agent/workspace/web/src/components/DrawingSheet; sed -n 76,135p DrawingSheet.tsx; sed -n 232,285p DrawingSheet.tsx; sed -n 505,525p DrawingSheet.tsx)
+│
+◇  Bash(cd /home/agent/workspace/server; ls api api/v1; grep -rnE "Archived|ARCHIVED" api/v1 --include=*.go | grep -v _test | grep -iE "memo|attach" | head -50)
+│
+◇  Bash(cd /home/agent/workspace/server/api; grep -nE "Archived|ARCHIVED|RowStatus|func checkMemo|func canModify|func canUpdate" memo_service.go memo_attachment_service.go memo_access.go memo_update_helpers.go attachment_service_replace.go authz.go; grep -rn "AttachmentGallery\|<MemoView" ../../web/src --include=*.tsx | head -20; ls ../../web/src/hooks | grep -i -E "live|refresh")
+│
+◇  Bash(cd /home/agent/workspace/web; cat tests/can-manage-memo.test.ts; grep -n "MemoSchema\|state\|canEdit\|memo=" tests/browser/drawing.tsx | head -30; grep -n "STATE_UNSPECIFIED = \|NORMAL = 1\|ARCHIVED = 2" src/types/proto/api/common_pb.ts; grep -rn "useMemoHandlers\|components/MemoView\"" tests; grep -n "getMemo\|canEdit\|it(" tests/drawing-viewer.test.tsx | head -60)
+│
+│  Grill in progress: seven fresh answerers have reported back. I'm checking two points that affect the code, then writing the decision log and updated brief.
+│
+◇  Bash(cd /home/agent/workspace/web; sed -n 262,298p src/components/MemoMetadata/Attachment/AttachmentListView.tsx; sed -n 90,100p tests/drawing-viewer.test.tsx; sed -n 228,252p tests/memo-detail-sidebar.test.tsx; cd ..; git status --short; which node; node -v)
+│
+◇  Bash(H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6839/repo/.factory-output/0eefbf34-06fe-4e2f-84b3-95eb96f60523/handoff/02-grill
+│  ls /home/agent/.claude/projects/-home-agent-workspace/e6c5120c-aeea-4e06-aaab-0faf28185e4a/subagents/
+│  python3 -I - "$H" <<'E'
+│  import json,glob,re,sys
+│  d='/home/agent/.claude/projects/-home-agent-workspace/e6c5120c-aeea-4e06-aaab-0faf28185e4a/subagents/'
+│  for f in glob.glob(d+'*.jsonl'):
+│      rows=[json.loads(l) for l in open(f)]
+│      first=json.dumps(rows[0].get('message',{}).get('content',''))
+│      keys={1:'should its existing comments',2:'server also reject',3:'is already open and the memo',4:'list EVERY UI path',5:'pending` outbox item',6:'Which way does the web code',7:'flag passed to a drawing viewer'}
+│      n=[k for k,v in keys.items() if v in first]
+│      texts=[]
+│      for r in rows:
+│          if r.get('type')=='assistant':
+│              for c in r['message']['content']:
+│                  if c.get('type')=='text': texts.append(c['text'])
+│                  elif c.get('type')=='tool_use' and c['name']=='SubagentReport': texts.append(json.dumps(c['input']))
+│      print(f.split('/')[-1],n,len(texts[-1]) if texts else 0)
+│      if len(n)==1 and texts:
+│          prompt=rows[0]['message']['content']
+│          if isinstance(prompt,list): prompt=''.join(c.get('text','') for c in prompt)
+│          open(f'{sys.argv[1]}/answers/q{n[0]}.md','w').write(f'# Q{n[0]}\n\n## Prompt\n\n{prompt}\n\n## Answer\n\n{texts[-1]}\n')
+│  E
+│  wc -c $H/answers/*; sed -n 25,40p web/src/components/MemoView/hooks/useMemoHandlers.ts)
+│
+│  <result>{"status":"passed","summary":"passed, path `diagnose`; 7 questions: 2 changed-plan, 1 confirmed, 4 reversible defaults, 0 blocking. Web-only fix: add `memo.state === State.ARCHIVED` denial to body writes (task toggle MemoEditor.tsx:147; `canOpenEditor` MemoView.tsx:63, keeping `|| Boolean(pending)`; drawing/annotation `canEdit` MemoBody.tsx:87 and MemoView.tsx:238). Leave `useCanManageMemo` and `readonly` alone (Restore/Delete/selection depend on them). New from grill: `DrawingViewer.saveEdit` should also refuse when the refetched memo is ARCHIVED (DrawingViewer.tsx:72-99), and the pending-outbox exception must survive. Use the deny form: `=== NORMAL` breaks stateless test fixtures. An open inline editor closes, draft kept. For the PR reviewer: (1) comment cards under an archived memo stay editable, although the issue says comments \"cannot be ... edited\" (only creation is blocked in code); (2) the server still accepts updates to archived memos, including a queued outbox edit replayed after a lost create reply.","findings":[]}</result>
+│
+●  [griller] Agent stopped
+│
+●  [griller] Capturing session
+│
+◇  Collecting commits
+│
+[2K[1A[2K[1A[2K[1A[2K[G│
+◆  Collecting commits
+│
+◆  [griller] Agent signaled completion after 1 iteration(s).
+│
+◆  Run complete: agent finished after 1 iteration(s).
+│
+│  Context window: 106k
+┌   builder 
+│
+◇  Sandcastle Run ─────────────────────────╮
+│                                          │
+│  Agent: builder                          │
+│  Sandbox: docker                         │
+│  Max iterations: 1                       │
+│  Branch: factory-diagnose-1798464351598  │
+│                                          │
+├──────────────────────────────────────────╯
+│
+●  [builder] Iteration 1/1
+│
+◇  Setting up sandbox
+│
+[2K[1A[2K[1A[2K[G[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G│
+◆  Setting up sandbox
+│
+│  mkdir -p '/home/agent/.claude' '/home/agent/.claude/skills' && chown 501:20 '/home/agent/.claude' '/home/agent/.claude/skills'
+│  git config --global --add safe.directory '*' && go mod download && export COREPACK_ENABLE_DOWNLOAD_PROMPT=0 && corepack enable --install-directory /opt/mise-data/shims && cd web && pnpm install --frozen-lockfile
+│
+◆  [builder] Agent started
+│
+◇  Bash(cd /home/agent/workspace; git rev-parse HEAD; git status --short; H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6839/repo/.factory-output/0eefbf34-06fe-4e2f-84b3-95eb96f60523/handoff; ls $H $H/03-diagnose; cat $H/01-triage/probe.test.tsx)
+│
+◇  Bash(cd /home/agent/workspace/web; cat src/components/MemoEditor/MemoEditor.tsx | sed -n 95,200p; sed -n 40,310p src/components/MemoView/MemoView.tsx; cat src/components/MemoView/components/MemoBody.tsx)
+│
+◇  Bash(cd /home/agent/workspace/web; cat src/components/DrawingSheet/DrawingViewer.tsx; cat tests/drawing-viewer.test.tsx tests/memo-editor-view.test.tsx; cat src/components/MemoView/hooks/useMemoHandlers.ts)
+│
+◇  Bash(cd /home/agent/workspace/web; ls tests; rg -l "MemoView\b" tests; rg -n -i "manage|view mode|archiv|tick" src/components/MemoEditor/README.md; rg -n "readonly|isArchived|Archiv" src/components/MemoView src/components/MemoEditor --glob '*.ts*')
+│
+◇  Bash(cd /home/agent/workspace/web; cat tests/drawing-viewer.test.tsx tests/memo-editor-view.test.tsx)
+│
+◇  Bash(cd /home/agent/workspace/web; cat src/components/MemoView/hooks/useMemoHandlers.ts tests/memo-body-compact.test.tsx tests/memo-pinned-mark.test.tsx)
+│
+◇  Bash(cd /home/agent/workspace/web
+│  python3 - <<'EOF'
+│  p='tests/memo-editor-view.test.tsx'
+│  s=open(p).read()
+│  s=s.replace('''  it.each([
+│      [SpaceMember_Role.ADMIN, "spaces/work"''','''  it.each([
+│      ["creator", { name: "users/owner" }],
+│      ["instance admin", { name: "users/admin", role: User_Role.ADMIN }],
+│    ])("keeps tasks of an archived memo locked for its %s until it is restored", async (_, currentUser) => {
+│      const { client, renderMemo } = setup();
+│      state.currentUser = currentUser;
+│      const archived = create(MemoSchema, { ...memo("- [ ] First"), state: State.ARCHIVED });
+│      client.setQueryData(memoKeys.detail(archived.name), archived);
+│
+│      const { container } = renderMemo(archived.name);
+│      const task = () => container.querySelector<HTMLInputElement>("input.mbe-checkbox")!;
+│      expect(task()).toBeDisabled();
+│      await act(async () => fireEvent.mouseDown(task()));
+│      expect(api.updateMemo).not.toHaveBeenCalled();
+│
+│      act(() => {
+│        client.setQueryData(memoKeys.detail(archived.name), create(MemoSchema, { ...archived, state: State.NORMAL }));
+│      });
+│      await waitFor(() => expect(task()).not.toBeDisabled());
+│    });
+│
+│    it.each([
+│      [SpaceMember_Role.ADMIN, "spaces/work"''',1)
+│  s=s.replace('import { SpaceMember_Role } from "@/types/proto/api/space_service_pb";\n','import { SpaceMember_Role } from "@/types/proto/api/space_service_pb";\nimport { User_Role } from "@/types/proto/api/user_service_pb";\n')
+│  open(p,'w').write(s)
+│
+│  p='tests/drawing-viewer.test.tsx'
+│  s=open(p).read()
+│  s=s.replace('''  it("hands a file without a scene back''','''  it("refuses to save a drawing on a memo that has been archived", async () => {
+│      mocks.getMemo.mockResolvedValue(create(MemoSchema, { ...memo, state: State.ARCHIVED }));
+│      handle.exportPng.mockResolvedValue(new Blob([await withScene()], { type: "image/png" }));
+│      mocks.uploadFile.mockResolvedValue(drawing);
+│      render(<DrawingViewer attachment={drawing} memo={memo} canEdit onClose={vi.fn()} onNoScene={vi.fn()} />);
+│
+│      await startEditing();
+│      fireEvent.click(await screen.findByRole("button", { name: "common.save" }));
+│
+│      expect(await screen.findByRole("button", { name: "editor.drawing.unavailable" })).toBeInTheDocument();
+│      expect(mocks.uploadFile).not.toHaveBeenCalled();
+│      expect(mocks.updateMemo).not.toHaveBeenCalled();
+│    });
+│
+│    it("does not bind a copy to a memo archived while it was uploading", async () => {
+│      const othersDrawing = create(AttachmentSchema, { ...drawing, creator: "users/other" });
+│      const current = create(MemoSchema, { ...memo, attachments: [othersDrawing] });
+│      mocks.getMemo.mockResolvedValueOnce(current).mockResolvedValue(create(MemoSchema, { ...current, state: State.ARCHIVED }));
+│      handle.exportPng.mockResolvedValue(new Blob([await withScene()], { type: "image/png" }));
+│      mocks.uploadFile.mockResolvedValue(create(AttachmentSchema, { name: "attachments/copy" }));
+│      render(<DrawingViewer attachment={othersDrawing} memo={current} canEdit onClose={vi.fn()} onNoScene={vi.fn()} />);
+│
+│      await startEditing();
+│      fireEvent.click(await screen.findByRole("button", { name: "editor.drawing.save-copy" }));
+│
+│      expect(await screen.findByRole("button", { name: "editor.drawing.unavailable" })).toBeInTheDocument();
+│      expect(mocks.uploadFile).toHaveBeenCalledOnce();
+│      expect(mocks.updateMemo).not.toHaveBeenCalled();
+│    });
+│
+│    it("hands a file without a scene back''',1)
+│  s=s.replace('''  canvasProps: [] as''','''  canvasProps: [] as''')
+│  s=s.replace('import { AttachmentSchema } from "@/types/proto/api/attachment_service_pb";\n','import { AttachmentSchema } from "@/types/proto/api/attachment_service_pb";\nimport { State } from "@/types/proto/api/common_pb";\n')
+│  open(p,'w').write(s)
+│  EOF
+│  cat > tests/memo-view-archived.test.tsx <<'EOF'
+│  import { create } from "@bufbuild/protobuf";
+│  import { act, fireEvent, render, screen } from "@testing-library/react";
+│  import { createRef } from "react";
+│  import { MemoryRouter } from "react-router-dom";
+│  import { beforeEach, describe, expect, it, vi } from "vitest";
+│  import MemoView from "@/components/MemoView/MemoView";
+│  import { useMemoViewContext } from "@/components/MemoView/MemoViewContext";
+│  import type { MemoViewHandle } from "@/components/MemoView/types";
+│  import { State } from "@/types/proto/api/common_pb";
+│  import { MemoSchema } from "@/types/proto/api/memo_service_pb";
+│  import { User_Role } from "@/types/proto/api/user_service_pb";
+│
+│  // The card with its real body; the editor, gallery and image viewer report what they were offered.
+│  const mocks = vi.hoisted(() => ({
+│    currentUser: undefined as unknown,
+│    pending: undefined as unknown,
+│  }));
+│
+│  vi.mock("@/hooks/useCurrentUser", () => ({ default: () => mocks.currentUser }));
+│  vi.mock("@/hooks/useUserQueries", () => ({ useResolvedUser: () => undefined }));
+│  vi.mock("@/hooks/useDevicePreferences", () => ({ useDevicePreferences: () => ({ doubleClickEdit: true }) }));
+│  vi.mock("@/contexts/SpaceContext", () => ({ useSpaceRole: () => undefined }));
+│  vi.mock("@/lib/offline", async (importOriginal) => ({
+│    ...(await importOriginal<typeof import("@/lib/offline")>()),
+│    usePendingMemo: () => mocks.pending,
+│  }));
+│  vi.mock("@/components/MemoView/hooks", async (importOriginal) => ({
+│    ...(await importOriginal<typeof import("@/components/MemoView/hooks")>()),
+│    useMemoBlur: () => ({ hidden: false }),
+│  }));
+│  vi.mock("@/components/MemoView/components", async () => ({
+│    MemoBody: (await import("@/components/MemoView/components/MemoBody")).default,
+│    MemoCommentListView: () => null,
+│    MemoHeader: function Header() {
+│      return <div data-testid="header" data-readonly={String(useMemoViewContext().readonly)} />;
+│    },
+│    MemoParentStripView: () => null,
+│    MemoPinnedMark: () => null,
+│    SyncFailureNotice: () => null,
+│  }));
+│  vi.mock("@/components/MemoEditor/MemoEditor", () => ({
+│    MemoEditor: ({ mode, onDoubleClick }: { mode?: string; onDoubleClick?: React.MouseEventHandler }) =>
+│      mode === "edit" ? <div data-testid="editor" /> : <button type="button" data-testid="text" onDoubleClick={onDoubleClick} />,
+│  }));
+│  vi.mock("@/components/MemoMetadata", () => ({
+│    AttachmentGallery: ({ drawings, onImagePreview }: { drawings: { canEdit: boolean }; onImagePreview: (url: string) => void }) => (
+│      <button type="button" data-testid="gallery" data-can-edit={String(drawings.canEdit)} onClick={() => onImagePreview("/a.png")} />
+│    ),
+│    MemoMetadataRows: () => null,
+│  }));
+│  vi.mock("@/components/MemoReactionListView", () => ({ MemoReactionListView: () => null }));
+│  vi.mock("@/components/PreviewImageDialog", () => ({
+│    default: ({ drawingContext }: { drawingContext: { canEdit: boolean } }) => (
+│      <div data-testid="viewer" data-can-edit={String(drawingContext.canEdit)} />
+│    ),
+│  }));
+│
+│  const memo = (state: State) => create(MemoSchema, { name: "memos/1", creator: "users/owner", content: "Text", state });
+│
+│  const renderCard = (state: State) => {
+│    const ref = createRef<MemoViewHandle>();
+│    const card = (next: State) => (
+│      <MemoryRouter>
+│        <MemoView ref={ref} memo={memo(next)} />
+│      </MemoryRouter>
+│    );
+│    const view = render(card(state));
+│    return { ref, setState: (next: State) => view.rerender(card(next)) };
+│  };
+│
+│  const doubleClickText = () => fireEvent.doubleClick(screen.getByTestId("text"));
+│
+│  describe.each([
+│    ["creator", { name: "users/owner" }],
+│    ["instance admin", { name: "users/admin", role: User_Role.ADMIN }],
+│  ])("an archived memo's card, for its %s", (_, currentUser) => {
+│    beforeEach(() => {
+│      mocks.currentUser = currentUser;
+│      mocks.pending = undefined;
+│    });
+│
+│    it("opens no editor on double-click or on request", () => {
+│      const { ref } = renderCard(State.ARCHIVED);
+│      doubleClickText();
+│      act(() => ref.current?.openEditor());
+│      expect(screen.queryByTestId("editor")).not.toBeInTheDocument();
+│    });
+│
+│    it("offers no drawing edit or image annotation", async () => {
+│      renderCard(State.ARCHIVED);
+│      expect(screen.getByTestId("gallery")).toHaveAttribute("data-can-edit", "false");
+│      fireEvent.click(screen.getByTestId("gallery"));
+│      expect(await screen.findByTestId("viewer")).toHaveAttribute("data-can-edit", "false");
+│    });
+│
+│    it("closes an open editor when the memo is archived", () => {
+│      const { setState } = renderCard(State.NORMAL);
+│      doubleClickText();
+│      expect(screen.getByTestId("editor")).toBeInTheDocument();
+│      setState(State.ARCHIVED);
+│      expect(screen.queryByTestId("editor")).not.toBeInTheDocument();
+│    });
+│
+│    // Restore and Delete live in the menu, which `readonly` would take away.
+│    it("stays manageable, and writable again once restored", () => {
+│      const { setState } = renderCard(State.ARCHIVED);
+│      expect(screen.getByTestId("header")).toHaveAttribute("data-readonly", "false");
+│      setState(State.NORMAL);
+│      expect(screen.getByTestId("gallery")).toHaveAttribute("data-can-edit", "true");
+│      doubleClickText();
+│      expect(screen.getByTestId("editor")).toBeInTheDocument();
+│    });
+│
+│    it("keeps the way into an edit still waiting to be sent", () => {
+│      mocks.pending = { memo: memo(State.ARCHIVED) };
+│      const { ref } = renderCard(State.ARCHIVED);
+│      act(() => ref.current?.openEditor());
+│      expect(screen.getByTestId("editor")).toBeInTheDocument();
+│    });
+│  });
+│  EOF
+│  L="pnpm exec vitest run tests/memo-view-archived.test.tsx tests/memo-editor-view.test.tsx tests/drawing-viewer.test.tsx"
+│  H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6839/repo/.factory-output/0eefbf34-06fe-4e2f-84b3-95eb96f60523/handoff/03-diagnose
+│  $L > $H/red.log 2>&1; echo exit=$?; rg -n "✓|✗|×|Tests |Test Files|FAIL" $H/red.log | head -60)
+│
+│  The "stays manageable" and "pending edit" cases should pass on the base, so the harness itself is wrong. Checking why they fail.
+│
+◇  Bash(cd /home/agent/workspace/web; H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6839/repo/.factory-output/0eefbf34-06fe-4e2f-84b3-95eb96f60523/handoff/03-diagnose; sed -n 942,972p $H/red.log)
+│
+◇  Bash(cd /home/agent/workspace/web; H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6839/repo/.factory-output/0eefbf34-06fe-4e2f-84b3-95eb96f60523/handoff/03-diagnose
+│  sed -i 's|vi.mock("@/hooks/useUserQueries", () => ({ useResolvedUser: () => undefined }));|vi.mock("@/contexts/MentionResolutionContext", () => ({ useResolvedUser: () => undefined }));|' tests/memo-view-archived.test.tsx
+│  L="pnpm exec vitest run tests/memo-view-archived.test.tsx tests/memo-editor-view.test.tsx tests/drawing-viewer.test.tsx"
+│  $L > $H/red.log 2>&1; echo exit=$?; rg -n "^\s+(✓|×)|Tests |Test Files|^(Error|AssertionError)" $H/red.log | head -60)
+│
+│  The loop is now red for the right reasons: 10 behaviour assertions fail, and the guard cases (menu stays manageable, pending edit) pass. Applying the fix.
+│
+◇  Bash(cd /home/agent/workspace/web
+│  python3 - <<'EOF'
+│  def sub(p, a, b, n=1):
+│      s=open(p).read()
+│      assert s.count(a)==n, (p,a,s.count(a))
+│      open(p,'w').write(s.replace(a,b))
+│  p='src/components/MemoView/MemoView.tsx'
+│  sub(p,'  const canOpenEditor = !readonly || Boolean(pending);\n',
+│  '''  // An archived memo's body is read-only until restored; `readonly` stays about managing it (Restore, Delete).
+│    const canOpenEditor = (!readonly && !isArchived) || Boolean(pending);
+│  ''')
+│  sub(p,'canEdit: !readonly && isCreatorOrInstanceAdmin(memoData, currentUser) }}','canEdit: !readonly && !isArchived && isCreatorOrInstanceAdmin(memoData, currentUser) }}')
+│  p='src/components/MemoView/components/MemoBody.tsx'
+│  sub(p,'    blur,\n    readonly,\n    isEditing,','    blur,\n    isArchived,\n    readonly,\n    isEditing,')
+│  sub(p,'''    readonly,
+│      openEditor,
+│      openPreview,
+│    });''','''    readonly: readonly || isArchived,
+│      openEditor,
+│      openPreview,
+│    });''')
+│  sub(p,'canEdit: !readonly && isCreatorOrInstanceAdmin(memo, currentUser) }}','canEdit: !readonly && !isArchived && isCreatorOrInstanceAdmin(memo, currentUser) }}')
+│  p='src/components/MemoEditor/MemoEditor.tsx'
+│  sub(p,'onTaskToggle={canManage ? handleTaskToggle : undefined}','onTaskToggle={canManage && memo.state !== State.ARCHIVED ? handleTaskToggle : undefined}')
+│  sub(p,''' * who can edit its content ticks its task items, and each tick is saved through the memo
+│   * mutation,''',''' * who can edit its content ticks its task items unless it is archived, and each tick is
+│   * saved through the memo mutation,''')
+│  s=open(p).read()
+│  if 'types/proto/api/common_pb' not in s:
+│      sub(p,'import type { Memo','import { State } from "@/types/proto/api/common_pb";\nimport type { Memo') if 'import type { Memo' in s else None
+│  p='src/components/MemoEditor/README.md'
+│  sub(p,'// view; anyone who can manage the memo can tick tasks','// view; anyone who can manage the memo can tick tasks, unless it is archived')
+│  p='src/components/DrawingSheet/DrawingViewer.tsx'
+│  sub(p,'if (!canEdit || !isCreatorOrInstanceAdmin(current, currentUser) || !source) throw new DrawingActionError("editor.drawing.unavailable");',
+│  '''if (!canEdit || current.state === State.ARCHIVED || !isCreatorOrInstanceAdmin(current, currentUser) || !source)
+│        throw new DrawingActionError("editor.drawing.unavailable");''')
+│  sub(p,'if (!isCreatorOrInstanceAdmin(fresh, currentUser) || !fresh.attachments.some((item) => item.name === source.name))',
+│  '''if (
+│            fresh.state === State.ARCHIVED ||
+│            !isCreatorOrInstanceAdmin(fresh, currentUser) ||
+│            !fresh.attachments.some((item) => item.name === source.name)
+│          )''')
+│  sub(p,'import type { Attachment } from "@/types/proto/api/attachment_service_pb";\n','import type { Attachment } from "@/types/proto/api/attachment_service_pb";\nimport { State } from "@/types/proto/api/common_pb";\n')
+│  EOF
+│  rg -n "^import|common_pb|State\." src/components/MemoEditor/MemoEditor.tsx)
+│
+◇  Bash(cd /home/agent/workspace/web; H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6839/repo/.factory-output/0eefbf34-06fe-4e2f-84b3-95eb96f60523/handoff/03-diagnose
+│  F=$( (git diff --name-only --relative; git ls-files -o --exclude-standard) | rg '\.tsx$')
+│  pnpm exec biome check --write $F > $H/biome.log 2>&1; echo biome=$?; tail -5 $H/biome.log
+│  pnpm exec vitest run tests/memo-view-archived.test.tsx tests/memo-editor-view.test.tsx tests/drawing-viewer.test.tsx > $H/green.log 2>&1; echo green=$?; rg "Tests |Test Files" $H/green.log
+│  pnpm exec tsc --noEmit --skipLibCheck > $H/tsc.log 2>&1; echo tsc=$?
+│  pnpm exec vitest run > $H/full.log 2>&1; echo full=$?; rg "Tests |Test Files|FAIL" $H/full.log | head -20
+│  git diff --stat; git status --short)
+│
+│  Two pending-edit guard tests went red after the change, and `tsc` fails. Checking both.
+│
+◇  Bash(cd /home/agent/workspace/web; H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6839/repo/.factory-output/0eefbf34-06fe-4e2f-84b3-95eb96f60523/handoff/03-diagnose; cat $H/tsc.log; rg -A30 "^ FAIL" $H/green.log | head -60; rg -n "usePendingMemo" -A8 src/lib/offline/*.ts* | head -30; rg -n "MemoView/hooks|useMemoBlur" src/components/MemoView/MemoView.tsx; git diff src/components/MemoView)
+│
+◇  Bash(cd /home/agent/workspace/web; rg -n "usePendingMemo" src/components/MemoView/MemoView.tsx; rg -n "export (const|function) usePendingMemo" src)
+│
+◇  Bash(cd /home/agent/workspace/web; H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6839/repo/.factory-output/0eefbf34-06fe-4e2f-84b3-95eb96f60523/handoff/03-diagnose
+│  python3 - <<'EOF'
+│  p='tests/memo-view-archived.test.tsx'
+│  s=open(p).read()
+│  a=s.index('vi.mock("@/lib/offline"'); b=s.index('vi.mock("@/components/MemoView/hooks"')
+│  s=s[:a]+'vi.mock("@/hooks/useOutbox", () => ({ usePendingMemo: () => mocks.pending }));\n'+s[b:]
+│  # blur comes from its own context
+│  a=s.index('vi.mock("@/components/MemoView/hooks"'); b=s.index('vi.mock("@/components/MemoView/components"')
+│  s=s[:a]+'vi.mock("@/contexts/MemoBlurContext", () => ({ useMemoBlur: () => ({ hidden: false }) }));\n'+s[b:]
+│  open(p,'w').write(s)
+│  p='tests/memo-editor-view.test.tsx'
+│  s=open(p).read()
+│  s=s.replace('''  ])("keeps tasks of an archived''','''  ] as const)("keeps tasks of an archived''').replace('currentUser: undefined as { name: string; role?: string } | undefined','currentUser: undefined as { name: string; role?: string | User_Role } | undefined')
+│  open(p,'w').write(s)
+│  EOF
+│  T="tests/memo-view-archived.test.tsx tests/memo-editor-view.test.tsx tests/drawing-viewer.test.tsx"
+│  pnpm exec biome check --write $T > $H/biome-tests.log 2>&1; echo biome=$?; tail -4 $H/biome-tests.log
+│  pnpm exec vitest run $T > $H/green.log 2>&1; echo green=$?; rg "Tests |Test Files" $H/green.log
+│  # red on base: stash the source fix only
+│  git stash push -q -- src; pnpm exec vitest run $T > $H/red.log 2>&1; echo red=$?; rg "Tests |Test Files|^ FAIL" $H/red.log; git stash pop -q
+│  # mutation: the pending guard must be able to fail
+│  sed -i 's/(!readonly \&\& !isArchived) || Boolean(pending)/!readonly \&\& !isArchived/' src/components/MemoView/MemoView.tsx
+│  pnpm exec vitest run tests/memo-view-archived.test.tsx > $H/mutation-pending.log 2>&1; echo mut=$?; rg "Tests |^ FAIL" $H/mutation-pending.log
+│  sed -i 's/const canOpenEditor = !readonly \&\& !isArchived;/const canOpenEditor = (!readonly \&\& !isArchived) || Boolean(pending);/' src/components/MemoView/MemoView.tsx
+│  pnpm exec tsc --noEmit --skipLibCheck > $H/tsc.log 2>&1; echo tsc=$?; cat $H/tsc.log
+│  git status --short; git diff --stat)
+│
+◇  Bash(cd /home/agent/workspace/web; H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6839/repo/.factory-output/0eefbf34-06fe-4e2f-84b3-95eb96f60523/handoff/03-diagnose
+│  pnpm exec vitest run > $H/full.log 2>&1; echo full=$?; rg "Tests |Test Files|FAIL" $H/full.log | head
+│  F=$( (git diff --name-only --relative; git ls-files -o --exclude-standard) | rg '\.tsx$'); pnpm exec biome check $F > $H/biome.log 2>&1; echo biome=$?
+│  git add -A src tests; git commit -q -m "fix(web): keep an archived memo's body read-only until restored
+│
+│  Task checkboxes, double-click editing, drawing edits and image annotation
+│  were still offered to the creator or an instance admin of an archived memo.
+│  The menu keeps Restore and Delete, and an edit still waiting to be sent
+│  keeps its way into the editor.
+│
+│  Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>"; git log --oneline -1; git status --short
+│  git worktree add -q /tmp/base ce2bd2cc && cd /tmp/base/web && ls; which pnpm)
+│
+◇  Bash(cd /home/agent/workspace
+│  ln -s /home/agent/workspace/web/node_modules /tmp/base/web/node_modules
+│  nohup go run -buildvcs=true ./cmd/memos --port 8081 --data /tmp/memos-data > /tmp/backend.log 2>&1 &
+│  (cd web && nohup pnpm exec vite --port 3001 --host 127.0.0.1 > /tmp/ui.log 2>&1 &)
+│  (cd /tmp/base/web && nohup pnpm exec vite --port 3002 --host 127.0.0.1 > /tmp/ui-base.log 2>&1 &)
+│  for i in $(seq 1 100); do curl -sf -o /dev/null http://127.0.0.1:8081/ && break; sleep 3; done; sleep 3; tail -3 /tmp/backend.log /tmp/ui.log /tmp/ui-base.log)
+│
+◇  Bash(cd /home/agent/workspace; cat web/src/hooks/useDevicePreferences.ts | head -60; rg -n "Archived|archived" web/src/router/routes.ts* | head; sleep 30; curl -s -o /dev/null -w "%{http_code} " http://127.0.0.1:8081/ http://127.0.0.1:3001/ http://127.0.0.1:3002/)
+│
+◇  Bash(cat /tmp/ui-base.log; rg -n "DEVICE_PREFERENCES_KEY =|doubleClickEdit" /home/agent/workspace/web/src/lib/device-preferences.ts)
+│
+│  pnpm tried to reinstall through the symlinked `node_modules` and aborted before changing anything. I'll start the base UI with the vite binary directly and write the browser script.
+│
+◇  Bash(cd /tmp/base/web && (CI= nohup ./node_modules/.bin/vite --port 3002 --host 127.0.0.1 > /tmp/ui-base.log 2>&1 &); sleep 8; curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:3002/
+│  H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6839/repo/.factory-output/0eefbf34-06fe-4e2f-84b3-95eb96f60523/handoff/03-diagnose
+│  mkdir -p /tmp/shot; cat > /tmp/shot/drive.js <<'EOF'
+│  const { chromium } = require(require.resolve("playwright", { paths: ["/home/agent/workspace/web", process.env.NODE_PATH || "/"] }));
+│  const fs = require("fs");
+│  const [, , base, label, out] = process.argv;
+│  const pass = "demo-pass-123";
+│  (async () => {
+│    const api = async (path, body, token, method = "POST") => {
+│      const r = await fetch(base + path, { method, headers: { "content-type": "application/json", ...(token && { authorization: `Bearer ${token}` }) }, body: body && JSON.stringify(body) });
+│      return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
+│    };
+│    await api("/api/v1/users", { username: "admin", password: pass });
+│    const signin = await api("/api/v1/auth/signin", { passwordCredentials: { username: "admin", password: pass } });
+│    const token = signin.data.accessToken;
+│    const png = fs.readFileSync("/home/agent/workspace/web/tests/fixtures/canvas/v1.canvas.png").toString("base64");
+│    const att = await api("/api/v1/attachments", { filename: "drawing-20261106-101500.canvas.png", type: "image/png", content: png }, token);
+│    const memo = await api("/api/v1/memos", { content: `- [ ] Task ${label}\n\nDouble-click this line`, visibility: "PRIVATE", attachments: [{ name: att.data.name }] }, token);
+│    const archived = await api(`/api/v1/${memo.data.name}?updateMask=state`, { name: memo.data.name, state: "ARCHIVED" }, token, "PATCH");
+│    if (!archived.ok) throw new Error("archive failed " + archived.status);
+│
+│    const browser = await chromium.launch();
+│    const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
+│    await page.addInitScript(() => localStorage.setItem("memos-device-preferences", JSON.stringify({ doubleClickEdit: true })));
+│    const writes = [];
+│    page.on("request", (r) => /UpdateMemo/.test(r.url()) && writes.push(r.url()));
+│    await page.goto(base + "/auth");
+│    await page.locator('input[autocomplete="username"], input[name="username"]').first().fill("admin");
+│    await page.locator('input[type="password"]').fill(pass);
+│    await page.locator('button[type="submit"]').click();
+│    await page.waitForURL((u) => !u.pathname.startsWith("/auth"));
+│    await page.goto(base + "/archived");
+│    const card = page.locator("article", { hasText: `Task ${label}` });
+│    await card.waitFor();
+│    const box = card.locator("input.mbe-checkbox");
+│    const disabled = await box.isDisabled();
+│    await box.click({ force: true });
+│    await page.waitForTimeout(1500);
+│    const checked = await box.isChecked();
+│    await page.screenshot({ path: `${out}/${label}-checkbox.png` });
+│    await card.getByText("Double-click this line").dblclick();
+│    await page.waitForTimeout(2500);
+│    const editors = await page.locator('article .memo-editor-root[contenteditable="true"]').count();
+│    await page.screenshot({ path: `${out}/${label}-doubleclick.png` });
+│    await page.reload();
+│    await card.waitFor();
+│    await card.getByRole("button", { name: /drawing-2026/ }).click();
+│    await page.getByRole("dialog").waitFor();
+│    await page.waitForTimeout(2000);
+│    const drawingEdit = await page.getByRole("dialog").getByRole("button", { name: "Edit", exact: true }).count();
+│    await page.screenshot({ path: `${out}/${label}-drawing.png` });
+│    await page.getByRole("dialog").getByRole("button", { name: "Close" }).first().click();
+│    await card.locator('button[aria-haspopup="menu"]').last().click();
+│    await page.getByRole("menu").waitFor();
+│    const menu = await page.getByRole("menuitem").allTextContents();
+│    console.log(JSON.stringify({ label, disabled, checked, updateMemoRequests: writes.length, editors, drawingEdit, menu }));
+│    await browser.close();
+│  })().catch((e) => { console.error(e.message); process.exit(1); });
+│  EOF
+│  node /tmp/shot/drive.js http://127.0.0.1:3002 before $H; node /tmp/shot/drive.js http://127.0.0.1:3001 after $H)
+│
+◇  Bash(H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6839/repo/.factory-output/0eefbf34-06fe-4e2f-84b3-95eb96f60523/handoff/03-diagnose
+│  cd /home/agent/workspace; node -e "console.log(require.resolve('playwright'))" 2>&1 | head -3; npm root -g; fd -td '^playwright$' / -E proc 2>/dev/null | head)
+│
+◇  Bash(H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6839/repo/.factory-output/0eefbf34-06fe-4e2f-84b3-95eb96f60523/handoff/03-diagnose
+│  sed -i 's|^const { chromium } = .*|const { chromium } = require("/opt/playwright/node_modules/playwright");|' /tmp/shot/drive.js
+│  node /tmp/shot/drive.js http://127.0.0.1:3002 before $H; node /tmp/shot/drive.js http://127.0.0.1:3001 after $H)
+│
+◇  Bash(cd /home/agent/workspace; rg -n "StatusGone|410" server --glob '!*_test.go' | head; rg -n -A8 "rpc UpdateMemo\(" proto/api/v1/memo_service.proto 2>/dev/null | head; fd memo_service.proto proto)
+│
+◇  Bash(cd /home/agent/workspace/proto/api; rg -N '(get|post|patch): "' memo_service.proto auth_service.proto user_service.proto attachment_service.proto | head -20; rg -n "^package" memo_service.proto)
+│
+◇  Bash(H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6839/repo/.factory-output/0eefbf34-06fe-4e2f-84b3-95eb96f60523/handoff/03-diagnose
+│  cd /home/agent/workspace; sed -i 's|/api/v1/|/api/|g; s|`/api/v1/${memo.data.name}|`/api/${memo.data.name}|' /tmp/shot/drive.js
+│  node /tmp/shot/drive.js http://127.0.0.1:3002 before $H; node /tmp/shot/drive.js http://127.0.0.1:3001 after $H)
+│
+│  Reproduced on the base in the real app: the archived task got ticked, the editor opened and the drawing offered Edit. I'm now checking why the fixed build's run timed out opening the drawing.
+│
+◇  Bash(H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6839/repo/.factory-output/0eefbf34-06fe-4e2f-84b3-95eb96f60523/handoff/03-diagnose
+│  sed -i 's|await page.getByRole("dialog").waitFor();|await page.getByRole("dialog").waitFor().catch(async (e) => { await page.screenshot({ path: `${out}/debug.png` }); throw e; });|' /tmp/shot/drive.js
+│  node /tmp/shot/drive.js http://127.0.0.1:3001 after2 $H; ls $H)
+│
+│  The fixed build hit the app's error page when opening the drawing. I'll capture the browser error to see whether my change caused it.
+│
+◇  Bash(H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6839/repo/.factory-output/0eefbf34-06fe-4e2f-84b3-95eb96f60523/handoff/03-diagnose
+│  sed -i 's|const writes = \[\];|const writes = [];\n  page.on("pageerror", (e) => console.error("pageerror", e.message));\n  page.on("console", (m) => m.type() === "error" \&\& console.error("console", m.text().slice(0, 400)));\n  page.on("response", (r) => r.status() >= 400 \&\& console.error("http", r.status(), r.url()));|' /tmp/shot/drive.js
+│  node /tmp/shot/drive.js http://127.0.0.1:3001 after3 $H 2>&1 | head -30; tail -n 15 /tmp/ui.log)
+│
+◇  Bash(H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6839/repo/.factory-output/0eefbf34-06fe-4e2f-84b3-95eb96f60523/handoff/03-diagnose
+│  pkill -f "vite --port 300" ; sleep 2; rm $H/after*.png $H/debug.png
+│  (cd /home/agent/workspace/web && nohup ./node_modules/.bin/vite --port 3001 --host 127.0.0.1 --force > /tmp/ui.log 2>&1 &); sleep 8
+│  node /tmp/shot/drive.js http://127.0.0.1:3001 warmup /tmp/shot >/dev/null 2>&1; node /tmp/shot/drive.js http://127.0.0.1:3001 after $H 2>&1 | rg -v "401" ; ls $H/*.png)
+│
+│  Cards left over from earlier runs now match the same selector. I'll reset the demo data and rerun base and candidate one at a time, each with its own dev server.
+│
+◇  Bash(H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6839/repo/.factory-output/0eefbf34-06fe-4e2f-84b3-95eb96f60523/handoff/03-diagnose
+│  pkill -f "vite --port 300"; pkill -f "port 8081"; sleep 3; rm -f $H/*.png
+│  sed -i 's|`Task ${label}|`Task ${label}|; s|hasText: `Task ${label}` })|hasText: `Task ${label}` }).first()|' /tmp/shot/drive.js
+│  run() { # dir port label
+│    rm -rf /tmp/memos-data
+│    (cd /home/agent/workspace && nohup go run -buildvcs=true ./cmd/memos --port 8081 --data /tmp/memos-data > /tmp/backend.log 2>&1 &)
+│    (cd $1 && nohup ./node_modules/.bin/vite --port $2 --host 127.0.0.1 --force > /tmp/ui-$3.log 2>&1 &)
+│    for i in $(seq 1 100); do curl -sf -o /dev/null http://127.0.0.1:8081/ && break; sleep 3; done; sleep 6
+│    node /tmp/shot/drive.js http://127.0.0.1:$2 warmup /tmp/shot >/dev/null 2>&1
+│    pkill -f "port 8081"; sleep 3; rm -rf /tmp/memos-data
+│    (cd /home/agent/workspace && nohup go run -buildvcs=true ./cmd/memos --port 8081 --data /tmp/memos-data > /tmp/backend.log 2>&1 &)
+│    for i in $(seq 1 100); do curl -sf -o /dev/null http://127.0.0.1:8081/ && break; sleep 3; done
+│    node /tmp/shot/drive.js http://127.0.0.1:$2 $3 $H 2>$H/browser-$3.log | tee $H/browser-$3.json
+│    pkill -f "vite --port $2"; pkill -f "port 8081"; sleep 3
+│  }
+│  run /tmp/base/web 3002 before; run /home/agent/workspace/web 3001 after; ls $H)
+│
+◇  Bash(H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6839/repo/.factory-output/0eefbf34-06fe-4e2f-84b3-95eb96f60523/handoff/03-diagnose
+│  pkill -f "vite --port 300"; pkill -f "port 8081"; sleep 3; rm -f "${H:?}"/*.png
+│  sed -i 's|hasText: `Task ${label}` })|hasText: `Task ${label}` }).first()|' /tmp/shot/drive.js
+│  run() { # dir port label
+│    (cd /home/agent/workspace && nohup go run -buildvcs=true ./cmd/memos --port 8081 --data /tmp/demo-$3 > /tmp/backend.log 2>&1 &)
+│    (cd "$1" && nohup ./node_modules/.bin/vite --port $2 --host 127.0.0.1 --force > /tmp/ui-$3.log 2>&1 &)
+│    for i in $(seq 1 100); do curl -sf -o /dev/null http://127.0.0.1:8081/ && break; sleep 3; done; sleep 6
+│    node /tmp/shot/drive.js http://127.0.0.1:$2 warmup-$3 /tmp/shot >/dev/null 2>&1
+│    node /tmp/shot/drive.js http://127.0.0.1:$2 $3 "$H" 2>"$H/browser-$3.log" | tee "$H/browser-$3.json"
+│    pkill -f "vite --port $2"; pkill -f "port 8081"; sleep 3
+│  }
+│  run /tmp/base/web 3002 before; run /home/agent/workspace/web 3001 after; ls "$H")
+│
+◇  Bash(cd /home/agent/workspace; rm -f /tmp/base/web/node_modules; git worktree remove --force /tmp/base; git worktree list; git status --short; git log --oneline -2; ls web/node_modules | head -3; git show --stat HEAD | tail -10; git diff --check HEAD~1; echo $?)
+│
+│  The fixed build's drawing screenshot is blank, so its "no Edit button" result could just mean the viewer hadn't rendered. I'll compare it with the base screenshot.Both viewers render dark with barely visible controls, so the screenshots prove little. I'll rerun and record the buttons each viewer actually exposes.
+│
+◇  Bash(H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6839/repo/.factory-output/0eefbf34-06fe-4e2f-84b3-95eb96f60523/handoff/03-diagnose
+│  cd /home/agent/workspace; git worktree add -q --detach /tmp/base ce2bd2cc && ln -s /home/agent/workspace/web/node_modules /tmp/base/web/node_modules
+│  sed -i 's|await page.screenshot({ path: `${out}/${label}-drawing.png` });|await page.screenshot({ path: `${out}/${label}-drawing.png` });\n  const dialogButtons = await page.getByRole("dialog").getByRole("button").evaluateAll((els) => els.map((e) => (e.getAttribute("aria-label") \|\| e.textContent) + (e.disabled ? " (disabled)" : "")));|; s|editors, drawingEdit, menu|editors, drawingEdit, dialogButtons, menu|' /tmp/shot/drive.js
+│  run() {
+│    (cd /home/agent/workspace && nohup go run -buildvcs=true ./cmd/memos --port 8081 --data /tmp/demo2-$3 > /tmp/backend.log 2>&1 &)
+│    (cd "$1" && nohup ./node_modules/.bin/vite --port $2 --host 127.0.0.1 --force > /tmp/ui-$3.log 2>&1 &)
+│    for i in $(seq 1 100); do curl -sf -o /dev/null http://127.0.0.1:8081/ && break; sleep 3; done; sleep 6
+│    node /tmp/shot/drive.js http://127.0.0.1:$2 warmup-$3 /tmp/shot >/dev/null 2>&1
+│    node /tmp/shot/drive.js http://127.0.0.1:$2 $3 "$H" 2>"$H/browser-$3.log" | tee "$H/browser-$3.json"
+│    pkill -f "vite --port $2"; pkill -f "port 8081"; sleep 3
+│  }
+│  run /tmp/base/web 3002 before; run /home/agent/workspace/web 3001 after)
+│
+◇  Bash(ls -a /tmp/base /tmp/base/web; cd /home/agent/workspace; git worktree list; H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6839/repo/.factory-output/0eefbf34-06fe-4e2f-84b3-95eb96f60523/handoff/03-diagnose; tail -5 $H/browser-before.log)
+│
+◇  Bash(rm -rf /tmp/base; H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6839/repo/.factory-output/0eefbf34-06fe-4e2f-84b3-95eb96f60523/handoff/03-diagnose
+│  cd /home/agent/workspace; git worktree add -q --detach /tmp/base ce2bd2cc && ln -s /home/agent/workspace/web/node_modules /tmp/base/web/node_modules
+│  pkill -f "port 8081"; sleep 3
+│  (nohup go run -buildvcs=true ./cmd/memos --port 8081 --data /tmp/demo3-before > /tmp/backend.log 2>&1 &)
+│  (cd /tmp/base/web && nohup ./node_modules/.bin/vite --port 3002 --host 127.0.0.1 --force > /tmp/ui-before.log 2>&1 &)
+│  for i in $(seq 1 100); do curl -sf -o /dev/null http://127.0.0.1:8081/ && break; sleep 3; done; sleep 8
+│  node /tmp/shot/drive.js http://127.0.0.1:3002 warmup-before /tmp/shot 2>&1 | tail -3
+│  node /tmp/shot/drive.js http://127.0.0.1:3002 before "$H" 2>"$H/browser-before.log" | tee "$H/browser-before.json"
+│  pkill -f "vite --port 300"; pkill -f "port 8081"; rm -f /tmp/base/web/node_modules; git worktree remove --force /tmp/base; git worktree list; git status --short; git log --oneline -1)
+│
+◇  Bash(ps -eo pid,args | rg "vite|memos" | rg -v "rg " | cut -c1-200)
+│
+◇  Bash(kill 12478 13028 13280 13580 13995 14312; sleep 2; rm -rf /tmp/base
+│  H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6839/repo/.factory-output/0eefbf34-06fe-4e2f-84b3-95eb96f60523/handoff/03-diagnose
+│  cd /home/agent/workspace; git worktree add -q --detach /tmp/base ce2bd2cc && ln -s /home/agent/workspace/web/node_modules /tmp/base/web/node_modules
+│  (nohup go run -buildvcs=true ./cmd/memos --port 8081 --data /tmp/demo4-before > /tmp/backend.log 2>&1 &)
+│  (cd /tmp/base/web && nohup ./node_modules/.bin/vite --port 3002 --strictPort --host 127.0.0.1 --force > /tmp/ui-before.log 2>&1 &)
+│  for i in $(seq 1 100); do curl -sf -o /dev/null http://127.0.0.1:8081/ && break; sleep 3; done; sleep 8
+│  node /tmp/shot/drive.js http://127.0.0.1:3002 warmup-before /tmp/shot 2>&1 | tail -3
+│  node /tmp/shot/drive.js http://127.0.0.1:3002 before "$H" 2>"$H/browser-before.log" | tee "$H/browser-before.json"
+│  for p in $(ps -eo pid,args | awk '/vite\.js --port 300|memos.*--port 8081/ && !/awk/ {print $1}'); do kill $p; done
+│  rm -f /tmp/base/web/node_modules; sleep 2; git worktree remove --force /tmp/base; git worktree list; git status --short; git log --oneline -1; ps -eo args | rg "vite\.js|port 8081" | rg -v "rg " ; ls $H)
+│
+│  Base and fixed build now differ only where they should, and the worktree is clean. One last check: whether any other screen offers drawing edits outside the card.
+│
+◇  Bash(cd /home/agent/workspace/web/src; rg -n "drawingContext=|drawings=\{|<DrawingViewer|onTaskToggle=|<MemoEditor\b" --glob '*.tsx' | rg -v "^components/MemoEditor/MemoEditor.tsx")
+│
+│  That search is waiting on stdin because I gave it no path. I'll stop it and rerun.
+│
+◇  Bash(cd /home/agent/workspace; rg -n "drawingContext=|drawings=\{|<DrawingViewer|onTaskToggle=|<MemoEditor\b" web/src --glob '*.tsx' | rg -v "MemoEditor/MemoEditor.tsx")
+│
+◇  Bash(cd /home/agent/workspace; sed -n 75,120p web/src/components/MemoPanel/MemoPanelList.tsx; rg -n "MemoPanelList" web/src)
+│
+◇  Bash(H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6839/repo/.factory-output/0eefbf34-06fe-4e2f-84b3-95eb96f60523/handoff/03-diagnose
+│  cp /tmp/shot/drive.js "$H/drive.js"
+│  cat > "$H/handoff.md" <<'EOF'
+│  # diagnose handoff
+│  Status: passed: reproduced, fixed and committed (a044e4fe1); full web suite green.
+│
+│  ## Summary
+│  passed. Committed a044e4fe1 (web only): an archived memo's body is now read-only until restored (task checkboxes, double-click/openEditor, an already-open inline editor, drawing edit, image annotation, drawing save). Menu keeps Select/Restore/Delete; a pending outbox edit keeps its editor route. Cause: `useCanManageMemo` applies State.NORMAL only to the Space-admin branch, and the body used "can manage" as "can write"; the fix adds a separate `ARCHIVED` check at the body write paths and leaves the hook and `readonly` alone. Loop: 10 failed / 26 passed on base source, 36/36 after; full vitest 2407/2407; tsc and biome clean. Running app (creator who is also admin, Archived page): base ticks the box, sends UpdateMemo, opens an editor, offers drawing Edit; candidate does none. For the PR reviewer: (1) comment cards under an archived memo stay editable, although the issue says comments can't be edited; (2) the server still accepts updates to archived memos, including a stale tab or a replayed outbox edit.
+│
+│  ## Intent
+│  Make an archived memo's own body read-only in the web UI until it is restored, without breaking Restore, Delete, batch selection, NORMAL memos or unsent edits.
+│
+│  ## Decisions
+│  | decision | source | how to reverse | cost to reverse |
+│  |---|---|---|---|
+│  | Separate `State.ARCHIVED` denial; `useCanManageMemo` and `readonly` unchanged | grill: "Leave `useCanManageMemo` and `readonly` alone (Restore/Delete/selection depend on them)". Rejected: changing the hook; `=== NORMAL` (stateless fixtures) | swap the expressions | low |
+│  | Keep `\|\| Boolean(pending)` in `canOpenEditor` | grill: "the pending-outbox exception must survive" | drop it | low |
+│  | Also pass `readonly \|\| isArchived` to `useMemoHandlers` (grill marked optional) | double-click on an archived card then keeps native text selection instead of being preventDefault-ed | revert that line in MemoBody.tsx | low |
+│  | `saveEdit` refuses on both the first and the refetched copy, using the existing `editor.drawing.unavailable` | grill: "`saveEdit` checks the refetched memo's state" | remove the two checks | low |
+│  | Comment cards out of scope | grill decision 1; issue: "an archived memo's body is read-only" | pass parent state from MemoCommentSection.tsx | low |
+│  | No server change | grill: "No server change" (store/memo.go:375 allows ARCHIVED) | handler check in a later change | medium |
+│
+│  No deviation from grill beyond taking the optional `useMemoHandlers` change.
+│
+│  ## Constraints
+│  - `useCanManageMemo` and `readonly` mean "may manage"; do not fold archive state into them (MemoActionMenu would lose Restore/Delete).
+│  - Never close the editor via `onCancel` on archive (it discards the draft). The editor just unmounts.
+│  - No proto, schema, auth, server or dependency changes.
+│
+│  ## Files
+│  Modified:
+│  - web/src/components/MemoView/MemoView.tsx:63-64 (`canOpenEditor`), :239 (image viewer `canEdit`)
+│  - web/src/components/MemoView/components/MemoBody.tsx:34 (double-click), :88 (gallery `canEdit`)
+│  - web/src/components/MemoEditor/MemoEditor.tsx:148 (task toggle) and the doc comment
+│  - web/src/components/DrawingSheet/DrawingViewer.tsx:76, :99 (save refusal)
+│  - web/src/components/MemoEditor/README.md:10
+│  - web/tests/memo-view-archived.test.tsx (new), memo-editor-view.test.tsx, drawing-viewer.test.tsx
+│  Read: useCanManageMemo.ts:11-16 (cause), useMemoHandlers.ts, MemoPanelList.tsx (map/calendar use MemoView, so covered).
+│
+│  ## Evidence
+│  All in web/, this directory holds the logs. Sandbox Node v22.24.0 (repo wants >=24).
+│  - Loop: `pnpm exec vitest run tests/memo-view-archived.test.tsx tests/memo-editor-view.test.tsx tests/drawing-viewer.test.tsx`
+│    - base source + final tests: exit 1, 10 failed / 26 passed (`red.log`)
+│    - fix: exit 0, 36/36 (`green.log`)
+│    - with `|| Boolean(pending)` removed: the 2 pending-edit guards fail (`mutation-pending.log`); restored afterwards
+│  - `pnpm exec vitest run`: exit 0, 249 files, 2407 tests (`full.log`)
+│  - `pnpm exec tsc --noEmit --skipLibCheck`: exit 0 (`tsc.log`); `pnpm exec biome check <changed .tsx>`: exit 0 (`biome.log`); `git diff --check HEAD~1`: exit 0
+│  - Running app: `drive.js <ui-url> <label> <outdir>` (backend :8081, fresh data dir; base UI from a throwaway worktree, since removed). Results in `browser-before.json` / `browser-after.json`:
+│    - before: checkbox enabled and ticks, 1 UpdateMemo, 1 editor, viewer buttons Close/Edit/Zoom, menu Select/Restore/Delete
+│    - after: checkbox disabled and unticked, 0 UpdateMemo, 0 editors, viewer buttons Close/Zoom, same menu
+│    - Screenshots `{before,after}-{checkbox,doubleclick,drawing}.png`. The drawing ones are nearly black (the viewer's controls are barely visible), so use the button lists for that claim.
+│    - `Incorrect locale information provided` page errors appeared on base too (noted, not investigated).
+│
+│  ## Open questions
+│  - Should comments under an archived memo be frozen? Maintainer's call; they are still editable (code reading, not run).
+│  - Should the server reject writes to archived memos? A tab with stale data, or a queued outbox edit (outbox-drain.ts), can still write. UNVERIFIED (code reading only).
+│  - UNVERIFIED: an active audio recording's survival, and unapplied strokes in the editor's own drawing sheet, when the editor unmounts on archive (the latter expected lost).
+│  - Not browser-checked: instance admin who is not the creator, the detail page, image annotation (covered or partly covered by component tests: admin and annotation yes; no detail-page-specific test, it renders the same MemoView).
+│
+│  ## Failed attempts
+│  - First view-test harness mocked nonexistent `@/lib/offline`, so the pending-edit guard passed vacuously; fixed to `@/hooks/useOutbox` and proven by mutation.
+│  - Symlinked `node_modules` in the base worktree: `pnpm exec` tried to purge and reinstall (aborted, no TTY); two vite servers sharing `.vite` corrupted each other's dep cache ("Outdated Optimize Dep", error page). Use `node_modules/.bin/vite` and one UI at a time.
+│  - `pkill -f "vite --port"` did not match `vite.js --port`; a stale server held :3002 and gave 404s. Killed by PID.
+│  - Demo script first used `/api/v1/` (410; the API is `/api/`).
+│
+│  ## Next stage must
+│  Judge a044e4fe1 cold: rerun the loop and full suite; check Restore/Delete and batch selection, and the two reviewer notes above. `git worktree list` shows this worktree as "prunable" (host/sandbox path mismatch); do not run `git worktree prune`.
+│
+│  ## Stage output
+│  **Loop command** (web/): `pnpm exec vitest run tests/memo-view-archived.test.tsx tests/memo-editor-view.test.tsx tests/drawing-viewer.test.tsx`
+│  **Red on base:** `red.log` (10 failed). **Green after fix:** `green.log` (36 passed).
+│  **Root cause:** web/src/hooks/useCanManageMemo.ts:11-16 ignores `memo.state` for the creator and instance admin. MemoEditor.tsx (`MemoEditorView`) used it directly for task toggles; MemoView.tsx:62 derived `readonly` from it, which gated double-click edit, drawing edit and image annotation. DrawingViewer's save never looked at memo state.
+│  **Committed change:** a044e4fe1 `fix(web): keep an archived memo's body read-only until restored` (8 files, +187/-11). Not pushed.
+│  EOF
+│  cd /home/agent/workspace; git status --short; wc -c "$H/handoff.md")
+│
+│  <result>{"status":"passed","summary":"passed. Committed a044e4fe1 (web only): an archived memo's body is now read-only until restored (task checkboxes, double-click/openEditor, an already-open inline editor, drawing edit, image annotation, drawing save). Menu keeps Select/Restore/Delete; a pending outbox edit keeps its editor route. Cause: `useCanManageMemo` applies State.NORMAL only to the Space-admin branch, and the body used \"can manage\" as \"can write\"; the fix adds a separate `ARCHIVED` check at the body write paths and leaves the hook and `readonly` alone. Loop: 10 failed / 26 passed on base source, 36/36 after; full vitest 2407/2407; tsc and biome clean. Running app (creator who is also admin, Archived page): base ticks the box, sends UpdateMemo, opens an editor, offers drawing Edit; the fixed build does none of these. For the PR reviewer: (1) comment cards under an archived memo stay editable, although the issue says comments can't be edited; (2) the server still accepts updates to archived memos, including from a stale tab or a replayed outbox edit.","findings":[]}</result>
+│
+●  [builder] Agent stopped
+│
+●  [builder] Capturing session
+│
+◇  Collecting commits
+│
+[2K[1A[2K[1A[2K[1A[2K[G│
+◆  Collecting commits
+│
+◆  [builder] Agent signaled completion after 1 iteration(s).
+│
+◆  Run complete: agent finished after 1 iteration(s).
+│
+│  Context window: 138k
+┌   verifier 
+│
+◇  Sandcastle Run ───────────────────────╮
+│                                        │
+│  Agent: verifier                       │
+│  Sandbox: docker                       │
+│  Max iterations: 1                     │
+│  Branch: factory-verify-1798465430884  │
+│                                        │
+├────────────────────────────────────────╯
+│
+●  [verifier] Iteration 1/1
+│
+◇  Setting up sandbox
+│
+[2K[1A[2K[1A[2K[G[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G│
+◆  Setting up sandbox
+│
+│  mkdir -p '/home/agent/.claude' '/home/agent/.claude/skills' && chown 501:20 '/home/agent/.claude' '/home/agent/.claude/skills'
+│  git config --global --add safe.directory '*' && go mod download && export COREPACK_ENABLE_DOWNLOAD_PROMPT=0 && corepack enable --install-directory /opt/mise-data/shims && cd web && pnpm install --frozen-lockfile
+│
+◆  [verifier] Agent started
+│
+◇  Bash(cd /home/agent/workspace; H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6839/repo/.factory-output/0eefbf34-06fe-4e2f-84b3-95eb96f60523/handoff; git rev-parse HEAD; git status --short; git diff ce2bd2cc..HEAD; ls $H/03-diagnose; ls web/node_modules | head -3; node -v; ls $H/04-verify)
+│
+◇  Bash(cd /home/agent/workspace/web; V=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6839/repo/.factory-output/0eefbf34-06fe-4e2f-84b3-95eb96f60523/handoff/04-verify
+│  (pnpm exec tsc --noEmit --skipLibCheck) >$V/tsc.log 2>&1; echo tsc $?
+│  pnpm exec biome check $(git diff --name-only --relative ce2bd2cc..HEAD -- . | grep tsx) >$V/biome.log 2>&1; echo biome $?
+│  pnpm exec vitest run >$V/full.log 2>&1; echo vitest $?; tail -8 $V/full.log
+│  git diff --check ce2bd2cc..HEAD; echo diffcheck $?; git status --short)
+│
+◇  Bash(cd /home/agent/workspace/web/src; rg -n "useUpdateMemo\(|updateMemo\(|useCanManageMemo\(|<MemoView\b|<PreviewImageDialog|<AttachmentGallery|<DrawingViewer|<AttachmentList\b" . ; cat components/MemoView/components/MemoBody.tsx; sed -n 40,135p components/MemoView/MemoView.tsx; cat components/MemoView/hooks/useMemoHandlers.ts)
+│
+◇  Bash(cd /home/agent/workspace; cat /Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6839/repo/.factory-output/0eefbf34-06fe-4e2f-84b3-95eb96f60523/handoff/03-diagnose/drive.js; rg -n "openEditor" web/src -g '!*.md' | head -30; rg -n "SIGN|rpc (CreateUser|SignIn|CreateMemoComment|CreateAttachment)" -A3 proto/api/v1/auth_service.proto proto/api/v1/user_service.proto proto/api/v1/memo_service.proto | head -50; ls proto/api proto/api/*)
+│
+◇  Bash(cd /home/agent/workspace/web/src/components; sed -n 98,250p MemoView/components/MemoHeader.tsx; sed -n 185,215p ../pages/MemoDetail.tsx; sed -n 95,110p ../pages/MemoDetail.tsx)
+│
+◇  Bash(cd /home/agent/workspace; mkdir -p /tmp/verify /tmp/base-web && tar -C web --exclude=node_modules --exclude=dist -cf - . | tar -C /tmp/base-web -xf -
+│  for f in components/DrawingSheet/DrawingViewer.tsx components/MemoEditor/MemoEditor.tsx components/MemoView/MemoView.tsx components/MemoView/components/MemoBody.tsx; do git show ce2bd2cc:web/src/$f > /tmp/base-web/src/$f; done
+│  ln -s /home/agent/workspace/web/node_modules /tmp/base-web/node_modules
+│  cd /tmp/base-web && node_modules/.bin/vitest run tests/memo-view-archived.test.tsx tests/memo-editor-view.test.tsx tests/drawing-viewer.test.tsx >/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6839/repo/.factory-output/0eefbf34-06fe-4e2f-84b3-95eb96f60523/handoff/04-verify/red.log 2>&1; echo red $?; grep -E "Test Files|Tests " /Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6839/repo/.factory-output/0eefbf34-06fe-4e2f-84b3-95eb96f60523/handoff/04-verify/red.log)
+│
+◇  Bash(cd /home/agent/workspace; go run -buildvcs=true ./cmd/memos --port 8081 --data /tmp/verify/data >/tmp/verify/backend.log 2>&1)
+│
+◇  Bash(cd /home/agent/workspace/web; node_modules/.bin/vite --port 3001 --host 127.0.0.1 >/tmp/verify/vite.log 2>&1)
+│
+│  Checks are green and the new tests fail on base as expected; now I'm driving the fixed app in a real browser.
+│
+◇  Bash(cat > /tmp/verify/drive.js <<'EOF'
+│  const { chromium } = require("/opt/playwright/node_modules/playwright");
+│  const fs = require("fs");
+│  const [, , base, out] = process.argv;
+│  const pass = "demo-pass-123";
+│  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+│  const api = async (path, body, token, method = "POST") => {
+│    const r = await fetch(base + path, { method, headers: { "content-type": "application/json", ...(token && { authorization: `Bearer ${token}` }) }, body: body && JSON.stringify(body) });
+│    return { status: r.status, data: await r.json().catch(() => ({})) };
+│  };
+│  const signin = async (u) => (await api("/api/auth/signin", { passwordCredentials: { username: u, password: pass } })).data.accessToken;
+│  const log = (k, v) => console.log(k, JSON.stringify(v));
+│  (async () => {
+│    await api("/api/users", { username: "admin", password: pass });
+│    const admin = await signin("admin");
+│    log("createBob", (await api("/api/users", { username: "bob", password: pass }, admin)).status);
+│    const bob = await signin("bob");
+│    const png = fs.readFileSync("/home/agent/workspace/web/tests/fixtures/canvas/v1.canvas.png").toString("base64");
+│    const mk = async (tag, { archive = true, vis = "PRIVATE" } = {}) => {
+│      const d = (await api("/api/attachments", { filename: "drawing-20261106-101500.canvas.png", type: "image/png", content: png }, bob)).data;
+│      const p = (await api("/api/attachments", { filename: "photo.png", type: "image/png", content: png }, bob)).data;
+│      const m = (await api("/api/memos", { content: `- [ ] Task ${tag}\n\nLine ${tag}`, visibility: vis, attachments: [{ name: d.name }, { name: p.name }] }, bob)).data;
+│      if (archive) await api(`/api/${m.name}?updateMask=state`, { name: m.name, state: "ARCHIVED" }, bob, "PATCH");
+│      return m.name;
+│    };
+│    const get = async (n) => (await api("/api/" + n, undefined, bob, "GET")).data;
+│    const setState = (n, state) => api(`/api/${n}?updateMask=state`, { name: n, state }, bob, "PATCH");
+│
+│    const browser = await chromium.launch();
+│    const open = async (user) => {
+│      const ctx = await browser.newContext({ viewport: { width: 1200, height: 900 } });
+│      await ctx.addInitScript(() => localStorage.setItem("memos-device-preferences", JSON.stringify({ doubleClickEdit: true })));
+│      const page = await ctx.newPage();
+│      page.writes = [];
+│      page.on("request", (r) => /UpdateMemo$/.test(r.url()) && page.writes.push(r.postData()?.slice(0, 80)));
+│      page.on("pageerror", (e) => console.error("pageerror", e.message));
+│      await page.goto(base + "/auth");
+│      await page.locator('input[autocomplete="username"], input[name="username"]').first().fill(user);
+│      await page.locator('input[type="password"]').fill(pass);
+│      await page.locator('button[type="submit"]').click();
+│      await page.waitForURL((u) => !u.pathname.startsWith("/auth"));
+│      return page;
+│    };
+│    const editors = (page) => page.locator('article .memo-editor-root[contenteditable="true"]').count();
+│    const card = (page, tag) => page.locator("article", { hasText: `Line ${tag}` }).first();
+│    const buttons = (page) => page.getByRole("dialog").getByRole("button").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label") || e.textContent));
+│    const menu = async (page, c) => {
+│      await c.locator('[data-slot="memo-header-actions"] button[aria-haspopup="menu"]').last().click();
+│      await page.getByRole("menu").waitFor();
+│      return page.getByRole("menuitem").allTextContents();
+│    };
+│    const probe = async (page, tag, name, label) => {
+│      const c = card(page, tag);
+│      await c.waitFor({ timeout: 20000 });
+│      const box = c.locator("input.mbe-checkbox");
+│      const before = page.writes.length;
+│      const res = { disabled: await box.isDisabled() };
+│      await box.click({ force: true }); await sleep(1200);
+│      res.checked = await box.isChecked();
+│      await c.getByText(`Line ${tag}`).dblclick(); await sleep(2000);
+│      res.editors = await editors(page);
+│      res.selectedText = await page.evaluate(() => String(getSelection()).trim());
+│      res.updateRequests = page.writes.length - before;
+│      res.serverContent = (await get(name)).content.split("\n")[0];
+│      await page.screenshot({ path: `${out}/${label}.png` });
+│      for (const file of [/drawing-2026/, /photo/]) {
+│        await c.getByRole("button", { name: file }).first().click();
+│        await page.getByRole("dialog").waitFor(); await sleep(2000);
+│        res[String(file)] = await buttons(page);
+│        await page.screenshot({ path: `${out}/${label}-${file.source.slice(0, 5)}.png` });
+│        await page.keyboard.press("Escape"); await sleep(700);
+│      }
+│      log(label, res);
+│    };
+│
+│    // A: creator, non-admin
+│    const b = await open("bob");
+│    const a = await mk("AAA"), a2 = await mk("DET", { vis: "PUBLIC" });
+│    await b.goto(base + "/archived");
+│    await probe(b, "AAA", a, "after-creator-archived");
+│    log("creatorMenu", await menu(b, card(b, "AAA")));
+│    await b.getByRole("menuitem", { name: "Select" }).click(); await sleep(800);
+│    log("selectionUI", (await b.locator("button:visible").allInnerTexts()).filter(Boolean));
+│    log("selectionAria", await b.locator("[aria-checked=true], [aria-pressed=true], [data-selected]").count());
+│    await b.screenshot({ path: `${out}/after-selection.png` });
+│    await b.keyboard.press("Escape");
+│    await b.goto(base + "/" + a2);
+│    await probe(b, "DET", a2, "after-creator-detail");
+│    log("detailSidebarEditButtons", await b.getByRole("button", { name: "Edit", exact: true }).count());
+│
+│    // B: instance admin, not creator, detail page
+│    const ad = await open("admin");
+│    await ad.goto(base + "/" + a2);
+│    await probe(ad, "DET", a2, "after-admin-detail");
+│    log("adminMenu", await menu(ad, card(ad, "DET")));
+│
+│    // restore through the menu makes the body writable
+│    await b.goto(base + "/archived");
+│    await card(b, "AAA").waitFor();
+│    await menu(b, card(b, "AAA"));
+│    await b.getByRole("menuitem", { name: "Restore" }).click(); await sleep(1500);
+│    await b.goto(base + "/" + a);
+│    const c = card(b, "AAA"); await c.waitFor();
+│    await c.locator("input.mbe-checkbox").click(); await sleep(1500);
+│    const restored = { state: (await get(a)).state, content: (await get(a)).content.split("\n")[0] };
+│    await c.getByText("Line AAA").dblclick(); await sleep(2500);
+│    restored.editors = await editors(b);
+│    await c.getByRole("button", { name: "Cancel" }).click(); await sleep(800);
+│    await c.getByRole("button", { name: /drawing-2026/ }).first().click(); await sleep(2000);
+│    restored.drawingButtons = await buttons(b);
+│    await b.keyboard.press("Escape");
+│    log("restored", restored);
+│
+│    // C: archived while the inline editor is open
+│    const l = await mk("LIVE", { archive: false });
+│    await b.goto(base + "/" + l);
+│    await card(b, "LIVE").getByText("Line LIVE").dblclick(); await sleep(2000);
+│    await card(b, "LIVE").locator(".memo-editor-root").getByText("Line LIVE").click();
+│    await b.keyboard.press("End"); await b.keyboard.type(" TYPED"); await sleep(1500);
+│    const live = { editorsBefore: await editors(b) };
+│    await setState(l, "ARCHIVED"); await sleep(3000);
+│    live.editorsAfter = await editors(b);
+│    live.serverContent = (await get(l)).content;
+│    await b.screenshot({ path: `${out}/after-live-archive.png` });
+│    await setState(l, "NORMAL"); await sleep(3000);
+│    live.editorsAfterRestore = await editors(b);
+│    live.draftShown = await b.getByText("TYPED").count();
+│    log("liveArchiveEditor", live);
+│
+│    // D: archived while the drawing editor is open
+│    const s = await mk("SHEET", { archive: false });
+│    await b.goto(base + "/" + s);
+│    await card(b, "SHEET").getByRole("button", { name: /drawing-2026/ }).first().click(); await sleep(2000);
+│    await b.getByRole("dialog").getByRole("button", { name: "Edit", exact: true }).click(); await sleep(4000);
+│    const before = await get(s);
+│    await setState(s, "ARCHIVED"); await sleep(3000);
+│    const sheet = { buttons: await buttons(b) };
+│    const w = b.writes.length;
+│    const save = b.getByRole("dialog").last().getByRole("button", { name: /^Save/ }).first();
+│    if (await save.count()) { sheet.saveDisabled = await save.isDisabled(); if (!sheet.saveDisabled) await save.click(); await sleep(3000); }
+│    sheet.after = await buttons(b);
+│    sheet.updateRequests = b.writes.length - w;
+│    sheet.attachmentsSame = JSON.stringify(before.attachments.map((x) => [x.name, x.size])) === JSON.stringify((await get(s)).attachments.map((x) => [x.name, x.size]));
+│    await b.screenshot({ path: `${out}/after-live-drawing.png` });
+│    log("liveArchiveDrawing", sheet);
+│
+│    // E: comment under an archived memo (reviewer note)
+│    const p = await mk("PARENT", { archive: false });
+│    const cm = (await api(`/api/${p}/comments`, { content: "- [ ] Task COMMENT\n\nLine COMMENT", visibility: "PRIVATE" }, bob)).data.name;
+│    await setState(p, "ARCHIVED");
+│    await b.goto(base + "/" + p);
+│    const k = b.locator("article", { hasText: "Line COMMENT" }).last(); await k.waitFor();
+│    const com = { disabled: await k.locator("input.mbe-checkbox").isDisabled() };
+│    await k.getByText("Line COMMENT").dblclick(); await sleep(2000);
+│    com.editors = await editors(b);
+│    log("commentUnderArchived", com);
+│
+│    // F: server side (reviewer note)
+│    log("apiContentUpdateOnArchived", (await api(`/api/${a2}?updateMask=content`, { name: a2, content: "- [ ] Task DET\n\nLine DET" }, bob, "PATCH")).status);
+│    await browser.close();
+│  })().catch((e) => { console.error(e.message); process.exit(1); });
+│  EOF
+│  V=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6839/repo/.factory-output/0eefbf34-06fe-4e2f-84b3-95eb96f60523/handoff/04-verify
+│  for i in $(seq 90); do curl -sf -o /dev/null http://127.0.0.1:3001/api/instance/profile && break; sleep 2; done
+│  node /tmp/verify/drive.js http://127.0.0.1:3001 $V 2>&1 | tee $V/browser.log)
+│
+◇  Bash(cd /tmp/verify; V=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6839/repo/.factory-output/0eefbf34-06fe-4e2f-84b3-95eb96f60523/handoff/04-verify
+│  python3 - <<'EOF'
+│  s=open('drive.js').read()
+│  head=s[:s.index('  // A: creator')]
+│  head=head.replace('log("createBob", (await api("/api/users", { username: "bob", password: pass }, admin)).status);','')
+│  body=r'''
+│    const b = await open("bob");
+│    const p = await mk("PARENT", { archive: false });
+│    const cr = await api(`/api/${p}/comments`, { content: "- [ ] Task COMMENT\n\nLine COMMENT", visibility: "PRIVATE" }, bob);
+│    const cm = cr.data.name; log("comment", [cr.status, cm]);
+│    await setState(p, "ARCHIVED");
+│    await b.goto(base + "/" + p);
+│    await sleep(5000);
+│    await b.screenshot({ path: `${out}/comment-under-archived.png`, fullPage: true });
+│    log("articles", await b.locator("article").allInnerTexts());
+│    const k = b.locator("article", { hasText: "COMMENT" }).last();
+│    if (await k.count()) {
+│      const box = k.locator("input.mbe-checkbox");
+│      const com = { disabled: await box.isDisabled() };
+│      await k.getByText("Line COMMENT").dblclick(); await sleep(2000);
+│      com.editors = await editors(b);
+│      log("commentUnderArchived", com);
+│    }
+│    // positive control: what a NORMAL memo offers in the photo viewer and on the Archived page's inline images
+│    const n = await mk("CTRL", { archive: false });
+│    await b.goto(base + "/" + n);
+│    await card(b, "CTRL").getByRole("button", { name: /photo/ }).first().click(); await sleep(2500);
+│    log("normalPhotoViewer", await buttons(b));
+│    await b.screenshot({ path: `${out}/control-photo.png` });
+│    const a = await mk("APIX");
+│    log("apiContentUpdateOnArchived", (await api(`/api/${a}?updateMask=content`, { name: a, content: "changed" }, bob, "PATCH")).status);
+│    await browser.close();
+│  })().catch((e) => { console.error(e.message); process.exit(1); });
+│  '''
+│  open('drive2.js','w').write(head+body)
+│  EOF
+│  node drive2.js http://127.0.0.1:3001 $V 2>&1 | grep -v "locale info" | tee $V/browser2.log)
+│
+◇  Bash(cd /home/agent/workspace; rg -n -A4 "rpc CreateMemoComment" proto/api/memo_service.proto)
+│
+◇  Bash(cd /home/agent/workspace; rg -n "comments" proto/api/memo_service.proto)
+│
+◇  Bash(cd /tmp/verify; V=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6839/repo/.factory-output/0eefbf34-06fe-4e2f-84b3-95eb96f60523/handoff/04-verify
+│  sed -i 's|api(`/api/${p}/comments`, { content|api(`/api/memos`, { parent: p, content|; s|cr.data.name; log|cr.data.name; log|' drive2.js && node drive2.js http://127.0.0.1:3001 $V 2>&1 | grep -v "locale info" | tee $V/browser2.log; cp drive.js drive2.js $V/; cd /home/agent/workspace; git status --short)
+│
+│  Browser checks all passed. I'm now shutting down the test servers and writing up the handoff.
+│
+◇  Bash(cd /home/agent/workspace; pkill -f "vite.js --port 3001"; pkill -f "port 8081"; rm /tmp/base-web/node_modules; git status --short; git rev-parse HEAD
+│  H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6839/repo/.factory-output/0eefbf34-06fe-4e2f-84b3-95eb96f60523/handoff/04-verify
+│  cat > $H/handoff.md <<'EOF'
+│  # verify handoff
+│  Status: passed: a044e4fe1 meets AC-1..AC-7; no defects found in the candidate.
+│
+│  ## Summary
+│  passed. a044e4fe1 verified cold: full vitest 2407/2407, tsc and biome clean; new tests fail on base source (10 failed / 26 passed). In a real browser an archived memo's body is read-only for its non-admin creator (Archived and detail pages) and for an instance admin who is not the creator (detail page): checkbox disabled, no UpdateMemo, no editor on double-click, no drawing Edit, no image Markup. Restore/Delete/Select and batch Restore still offered; after Restore the body is writable again. Archiving live closes the inline editor (draft returns on restore) and an open drawing sheet refuses to save. No defects. For the PR reviewer (both out of scope by grill, confirmed here at runtime): (1) a comment under an archived memo stays editable (checkbox enabled, double-click opens an editor), although the issue says comments "cannot be ... edited"; (2) the server still accepts content updates to an archived memo (PATCH returns 200).
+│
+│  ## Intent
+│  Independently check that an archived memo's body is read-only in the web UI until restored, without breaking Restore, Delete, batch selection, NORMAL memos or unsent edits.
+│
+│  ## Decisions
+│  | decision | source | how to reverse | cost to reverse |
+│  |---|---|---|---|
+│  | Comment editability is a reviewer note, not a repair finding | grill: "comment cards under an archived memo stay editable"; issue expects "an archived memo's body is read-only". Rejected: failing the candidate (pre-existing behaviour, deliberately scoped out). A maintainer may disagree | send to repair: pass parent state to comment cards | low |
+│  | Server acceptance is a reviewer note | grill: "No server change" | add a server check | medium |
+│  | Red check on a /tmp copy of web/ with the 4 base source files, not a git worktree | avoids touching repo git metadata (diagnose noted a "prunable" worktree) | n/a | low |
+│
+│  ## Constraints
+│  - `useCanManageMemo` and `readonly` stay "may manage", not folded with archive state.
+│
+│  ## Files
+│  Read: the full diff ce2bd2cc..a044e4fe1; web/src/components/MemoView/{MemoView.tsx:60-135,components/MemoBody.tsx,components/MemoHeader.tsx:100-250,hooks/useMemoHandlers.ts}; pages/MemoDetail.tsx:95-215. Modified: none (git status clean).
+│
+│  ## Evidence
+│  Sandbox Node v22.24.0 (repo wants >=24). Commands run in web/; logs in this directory.
+│  - `pnpm exec tsc --noEmit --skipLibCheck`: exit 0 (tsc.log)
+│  - `pnpm exec biome check <changed .tsx>`: exit 0 (biome.log)
+│  - `pnpm exec vitest run`: exit 0, 2407/2407 (full.log)
+│  - `git diff --check ce2bd2cc..HEAD`: exit 0
+│  - Red check, `vitest run` of memo-view-archived, memo-editor-view, drawing-viewer against base source: exit 1, 10 failed / 26 passed (red.log)
+│  - Browser: backend `go run -buildvcs=true ./cmd/memos --port 8081` (fresh data), `vite --port 3001`; `node drive.js` (browser.log) and `node drive2.js` (browser2.log). drive.js stopped at its comment section (timeout: the script used a nonexistent comments endpoint); drive2.js redid that section correctly. Screenshots *.png here.
+│  - Not run: `pnpm build`, `test:offline`, Go tests (no Go or offline/service-worker change).
+│
+│  ## Open questions
+│  - Freeze comments under archived memos? Reject archived writes on the server? Maintainer's call.
+│  - UNVERIFIED: queued outbox edit replayed onto a memo archived meanwhile; audio recording or unapplied editor strokes when the editor unmounts.
+│  - Space-admin and pending-outbox behaviour checked by unit tests only.
+│  - `Incorrect locale information provided` page errors appear in the headless browser (diagnose saw them on base too; not re-checked here).
+│
+│  ## Failed attempts
+│  - First comment probe posted to /api/{memo}/comments (404). Comments are created with `parent` on POST /api/memos.
+│
+│  ## Next stage must
+│  Publish with the two reviewer notes in the PR description.
+│
+│  ## Stage output
+│  **Verdict: passed.**
+│
+│  | AC | result | probe | observed |
+│  |---|---|---|---|
+│  | AC-1 task toggle | pass | browser: creator (Archived, detail), admin (detail) | disabled, stays unchecked, 0 UpdateMemo, server content unchanged |
+│  | AC-2 double-click | pass | same, "double-click to edit" on | 0 editors |
+│  | AC-3 drawing/annotation | pass | same | drawing viewer: Close, Zoom only; photo viewer: no Markup (NORMAL control shows Markup) |
+│  | AC-4 refused drawing save | pass | browser: archive while sheet open, Save; unit tests | "The destination is unavailable.", 0 UpdateMemo, attachments unchanged; no-upload covered by drawing-viewer.test.tsx |
+│  | AC-5 open editor on archive | pass | browser: type, archive via API | editor closes, server content unchanged, editor and typed draft return on restore |
+│  | AC-6 menu and batch | pass | browser | creator menu Select/Restore/Delete; admin menu Restore/Delete; selection bar shows "1 selected", Restore, delete (not executed) |
+│  | AC-7 NORMAL, restore | pass | browser Restore via menu; full suite | checkbox saves "- [x]", editor opens, drawing Edit back; Space admin and pending edit by unit tests |
+│
+│  Findings (defects): none.
+│  EOF)
+│
+│  <result>{"status":"passed","summary":"passed. a044e4fe1 verified cold: full vitest 2407/2407, tsc and biome clean; new tests fail on base source (10 failed / 26 passed). In a real browser an archived memo's body is read-only for its non-admin creator (Archived and detail pages) and for an instance admin who is not the creator (detail page): checkbox disabled, no UpdateMemo, no editor on double-click, no drawing Edit, no image Markup. Restore/Delete/Select and batch Restore are still offered; after Restore the body is writable again. Archiving live closes the inline editor (draft returns on restore) and an open drawing sheet refuses to save. No defects. Space-admin and pending-outbox behaviour were checked by unit tests only. For the PR reviewer (both scoped out by grill, confirmed here at runtime): (1) a comment under an archived memo stays editable (checkbox enabled, double-click opens an editor), although the issue says comments can't be edited; (2) the server still accepts content updates to an archived memo (PATCH returns 200).","findings":[]}</result>The Vite server's exit code 143 is expected: I stopped it, and the backend, during cleanup after the browser checks. The verdict is unchanged: **passed**, with no defects found. The two reviewer notes still stand (comments under archived memos remain editable, and the server still accepts updates to archived memos).
+│
+│  <result>{"status":"passed","summary":"passed. a044e4fe1 verified cold: full vitest 2407/2407, tsc and biome clean; new tests fail on base source (10 failed / 26 passed). In a real browser an archived memo's body is read-only for its non-admin creator (Archived and detail pages) and for an instance admin who is not the creator (detail page): checkbox disabled, no UpdateMemo, no editor on double-click, no drawing Edit, no image Markup. Restore/Delete/Select and batch Restore are still offered; after Restore the body is writable again. Archiving live closes the inline editor (draft returns on restore) and an open drawing sheet refuses to save. No defects. Space-admin and pending-outbox behaviour were checked by unit tests only. For the PR reviewer (both scoped out by grill, confirmed here at runtime): (1) a comment under an archived memo stays editable (checkbox enabled, double-click opens an editor), although the issue says comments can't be edited; (2) the server still accepts content updates to an archived memo (PATCH returns 200).","findings":[]}</result>
+│
+●  [verifier] Agent stopped
+│
+●  [verifier] Capturing session
+│
+◇  Collecting commits
+│
+[2K[1A[2K[1A[2K[1A[2K[G│
+◆  Collecting commits
+│
+◆  [verifier] Agent signaled completion after 1 iteration(s).
+│
+◆  Run complete: agent finished after 1 iteration(s).
+│
+│  Context window: 93k
+┌   reviewer 
+│
+◇  Sandcastle Run ───────────────────────╮
+│                                        │
+│  Agent: reviewer                       │
+│  Sandbox: docker                       │
+│  Max iterations: 1                     │
+│  Branch: factory-review-1798465934437  │
+│                                        │
+├────────────────────────────────────────╯
+│
+●  [reviewer] Iteration 1/1
+│
+◇  Setting up sandbox
+│
+[2K[1A[2K[1A[2K[G[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G│
+◆  Setting up sandbox
+│
+│  mkdir -p '/home/agent/.claude' '/home/agent/.claude/skills' && chown 501:20 '/home/agent/.claude' '/home/agent/.claude/skills'
+│  git config --global --add safe.directory '*' && go mod download && export COREPACK_ENABLE_DOWNLOAD_PROMPT=0 && corepack enable --install-directory /opt/mise-data/shims && cd web && pnpm install --frozen-lockfile
+│
+◆  [reviewer] Agent started
+│
+◇  Bash(git rev-parse HEAD && git status --short && git diff --stat ce2bd2cc686fae3af7df689e0d940de97cbba328..HEAD && git diff ce2bd2cc686fae3af7df689e0d940de97cbba328..HEAD -- web/src)
+│
+◇  Bash(git diff ce2bd2cc686fae3af7df689e0d940de97cbba328..HEAD -- web/tests; ls docs/agents docs 2>/dev/null; H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6839/repo/.factory-output/0eefbf34-06fe-4e2f-84b3-95eb96f60523/handoff; ls $H $H/02-grill/answers)
+│
+◇  Bash(cd /home/agent/workspace/web/src && cat components/MemoView/MemoView.tsx | sed -n 40,305p; cat components/MemoView/hooks/useMemoHandlers.ts hooks/useCanManageMemo.ts)
+│
+◇  Bash(rg -n "useCanManageMemo|openEditor|drawingContext|onTaskToggle|useUpdateMemo\b|canEdit|MemoEditor mode=\"edit\"|mode=\"edit\"" --glob '!types/**'; cat components/DrawingSheet/DrawingViewer.tsx | sed -n 40,200p)
+│
+◇  Bash(cat components/MemoCommentSection.tsx; sed -n 95,230p pages/MemoDetail.tsx; sed -n 90,300p components/MemoEditor/MemoEditor.tsx; cat components/PreviewImageDialog.tsx | sed -n 95,200p)
+│
+◇  Bash(rg -n "export function useMemoByName|export function useMemoRecord|export const useMemoByName" -A45 hooks/useMemoQueries.ts; rg -n "<MemoEditor|<PreviewImageDialog|<DrawingViewer|<AttachmentGallery|<MemoContentView" --glob '*.tsx' .; sed -n 40,100p components/MemoView/components/MemoBody.tsx)
+│
+◇  Bash(sed -n 100,200p components/MemoView/components/MemoHeader.tsx; sed -n 170,260p lib/offline/outbox-drain.ts; rg -n "isFocusMode|overflow" components/MemoEditor/edit/EditSession.tsx | head -20)
+│
+◇  Bash(rg -n "function findMemoRecord" -r '$0' . ; f=$(rg -l "function findMemoRecord" .); rg -n "function findMemoRecord" -B25 -A40 $f; rg -n "function useFocusMode" -A40 components/MemoEditor/hooks/useFocusMode.ts 2>/dev/null || rg -ln "function useFocusMode" .; sed -n 40,100p hooks/../components/MemoActionMenu/hooks.ts)
+│
+◇  Bash(sed -n 60,260p components/MemoActionMenu/MemoActionMenu.tsx; rg -n "updateMemoContent|useUpdateMemo|updateMemo\(" --glob '*.ts*' components pages hooks | grep -v "^types")
+│
+◇  Bash(cat components/MemoEditor/edit/hooks/useFocusMode.ts; H=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6839/repo/.factory-output/0eefbf34-06fe-4e2f-84b3-95eb96f60523/handoff; cat $H/02-grill/answers/q1.md | tail -30; cat $H/02-grill/answers/q5.md | tail -30; cat $H/02-grill/answers/q3.md | tail -40; cd ../ && pnpm exec vitest run tests/memo-view-archived.test.tsx tests/memo-editor-view.test.tsx tests/drawing-viewer.test.tsx tests/memo-action-menu.test.tsx 2>&1 | tail -8; pnpm exec biome check tests/memo-view-archived.test.tsx tests/memo-editor-view.test.tsx tests/drawing-viewer.test.tsx src/components/MemoView src/components/MemoEditor/MemoEditor.tsx src/components/DrawingSheet 2>&1 | tail -5; git status --short)
+│
+│  No blocking problems so far, and the targeted tests and Biome pass. I'm writing up the two review reports now.
+│
+◇  Bash(D=/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6839/repo/.factory-output/0eefbf34-06fe-4e2f-84b3-95eb96f60523/handoff/05-review
+│  S='passed. Reviewed ce2bd2cc..a044e4fe1 (web only, 8 files): no blocking findings on either axis. Standards: no documented-rule violations; 2 nits (worst: the "archived body is read-only" rule is spelled out separately at several sites). Spec: the stated expectation is met for the archived memo'"'"'s own body; I agree with the logged decisions; 3 non-blocking notes (worst: comment cards under an archived memo stay editable, although the issue says comments can'"'"'t be edited; scoped out, maintainer'"'"'s call). Targeted tests 53/53, biome clean. For the PR description: (1) comment cards under an archived memo stay editable; (2) the server still accepts updates to archived memos, including a replayed outbox edit (from code reading), and a pending outbox memo keeps its editor even if the server copy is archived.'
+│  cat > $D/handoff.md <<EOF
+│  # review handoff
+│  Status: passed: no blocking findings on Standards or Spec.
+│
+│  ## Summary
+│  $S
+│
+│  ## Intent
+│  Review a044e4fe1 cold against the repo's standards and the issue ("an archived memo's body is read-only until the memo is restored"), including the run's decision log, without editing anything.
+│
+│  ## Decisions
+│  | decision | reason / rejected |
+│  |---|---|
+│  | Fixed point ce2bd2cc (stage input "Base") | diff is non-empty: 8 files, +187/-11 |
+│  | Ran targeted tests only | verify reports full suite 2407/2407 on this SHA ("vitest run: exit 0, 2407/2407"); the worktree HEAD is the same a044e4fe1 |
+│  | Nits kept out of result findings | none needs a repair round; listed below for the reader |
+│  | Comment editability not raised to a blocking finding | the issue's expectation is about "an archived memo's body"; comment behaviour is described as existing fact, which is wrong in code, not requested as a change. A maintainer may disagree |
+│
+│  No deviations from earlier stages. Grill decision 5 and verify's note rely on the lost-create-reply path; I did not run it.
+│
+│  ## Constraints
+│  - useCanManageMemo and readonly mean "may manage" (Restore, Delete, selection); archive state stays separate.
+│
+│  ## Files
+│  Read (none modified):
+│  - web/src/components/MemoView/MemoView.tsx:40-305
+│  - web/src/components/MemoView/components/MemoBody.tsx:21-100, MemoHeader.tsx:100-200
+│  - web/src/components/MemoView/hooks/useMemoHandlers.ts
+│  - web/src/components/MemoEditor/MemoEditor.tsx:90-300
+│  - web/src/components/DrawingSheet/DrawingViewer.tsx:40-200
+│  - web/src/components/MemoActionMenu/MemoActionMenu.tsx:60-260, hooks.ts:40-100
+│  - web/src/components/MemoCommentSection.tsx; pages/MemoDetail.tsx:95-230
+│  - web/src/hooks/useMemoQueries.ts:100-213; lib/offline/outbox-drain.ts:170-260
+│  - web/src/hooks/useCanManageMemo.ts; the three test files in the diff
+│  - ../02-grill/answers/q1.md, q3.md, q5.md (tails)
+│
+│  ## Evidence
+│  In web/, Node v22.24.0 (repo wants >=24):
+│  - \`pnpm exec vitest run tests/memo-view-archived.test.tsx tests/memo-editor-view.test.tsx tests/drawing-viewer.test.tsx tests/memo-action-menu.test.tsx\`: 4 files, 53/53 passed.
+│  - \`pnpm exec biome check\` on the changed tests, MemoView/, MemoEditor.tsx, DrawingSheet/: 29 files, no findings.
+│  - \`git status --short\`: clean.
+│  - Write-path search (\`rg updateMemo|useUpdateMemo\`): DrawingViewer, MemoActionMenu hooks, MemoEditor view toggle, editor save. Each is gated for archived memos (the archived menu has only Select/Restore/Delete, MemoActionMenu.tsx renderItems).
+│
+│  ## Open questions
+│  - Freeze comments under archived memos; reject archived writes on the server: maintainer's call.
+│  - UNVERIFIED (code reading): outbox replay onto a memo archived meanwhile.
+│
+│  ## Failed attempts
+│  None.
+│
+│  ## Next stage must
+│  Publish with the reviewer notes from the Summary in the PR description.
+│
+│  ## Stage output
+│
+│  ## Standards
+│  No violations of AGENTS.md found: web-only, layering untouched, \`@/\` imports, tests in web/tests/, MemoEditor/README.md updated, no new strings or dependencies, generated files untouched.
+│
+│  Non-blocking (smell baseline, judgement calls):
+│  - "nit | web/src/components/MemoView/components/MemoBody.tsx:88 | possible Duplicated Code / Shotgun Surgery: the archived-body rule is written separately in MemoView.tsx:64 and :239, MemoBody.tsx:34 and :88, MemoEditor.tsx:148 (canEdit expression duplicated verbatim with MemoView.tsx:239) | optionally derive one body-writable flag in the MemoView context"
+│  - "nit | web/tests/memo-view-archived.test.tsx:79 | the double-click test passes through openEditor's own gate, so the MemoBody.tsx:34 change (no preventDefault on archived cards, native selection kept) is not pinned by any test | optionally assert the double-click event is not default-prevented"
+│
+│  **Verdict (Standards): pass, no blocking findings.** 2 nits; worst: the scattered rule.
+│
+│  ## Spec
+│  Expected behaviour is met for the archived memo's own body: task toggle (MemoEditor.tsx:148), double-click and openEditor and an open editor (MemoView.tsx:64-65), drawing edit (MemoBody.tsx:88), annotation (MemoView.tsx:239), drawing save (DrawingViewer.tsx:76, :101). Restore/Delete/Select preserved because readonly is unchanged. No scope creep: the save-time check is the same requirement.
+│
+│  Non-blocking:
+│  - "note | web/src/components/MemoCommentSection.tsx:105 | comment cards under an archived memo remain editable (checkbox, menu Edit, double-click); the issue states comments cannot be edited there, which the code does not enforce | maintainer decides; if wanted, pass the parent's state to comment cards"
+│  - "note | web/src/components/MemoView/MemoView.tsx:64 | a memo still in the outbox whose server copy is archived (lost create reply) can still be edited, and outbox-drain.ts:181-247 would replay it with UpdateMemo (UNVERIFIED, not run) | accept, or hold the replay when the server copy is archived in a follow-up"
+│  - "nit | web/src/components/DrawingSheet/DrawingViewer.tsx:96 | the in-place replace branch does not recheck state after upload, so an archive that lands between the first check and the upload is not caught | accept; only a server check closes this race"
+│
+│  **Verdict (Spec): pass, no blocking findings.** 2 notes, 1 nit; worst: comment cards.
+│
+│  ### Decision log review
+│  | decision | agree? | why |
+│  |---|---|---|
+│  | Triage: bug / ready-for-agent, web scope | agree | reproduced; MemoDetailSidebar already gates on NORMAL |
+│  | Comment cards out of scope (rule keys on own state) | agree, flag in PR | issue's expected behaviour names the archived memo's body; comments keep their own NORMAL state. The issue's premise about comments is false, so a maintainer should see it |
+│  | No server change | agree | the issue describes the card body; store/memo.go:375 deliberately allows ARCHIVED; a refusal would change public API behaviour |
+│  | Open editor unmounts on archive, draft kept | agree | follows existing canOpenEditor behaviour; the editor comes back on restore because editorOpen stays true, which is harmless |
+│  | Viewer sheet stays open and refuses save | agree | no upload on refusal (tested); existing error type |
+│  | Keep pending-outbox exception | agree | pending cards offer no Restore, so blocking would strand an unsent edit; narrow path |
+│  | Deny form State.ARCHIVED, hook and readonly unchanged | agree | MemoActionMenu would lose Restore/Delete otherwise |
+│  | saveEdit checks first and refetched copy | agree | matches the existing ownership recheck |
+│  | Pass readonly OR isArchived to useMemoHandlers | agree | keeps native selection; untested (nit above) |
+│  | Verify: comment and server points are reviewer notes, not repairs | agree | same reasons as above |
+│  | Verify: red check on a /tmp copy | agree | process only |
+│  EOF
+│  wc -c $D/handoff.md; printf %s "$S" | wc -c)
+│
+│  <result>{"status":"passed","summary":"passed. Reviewed ce2bd2cc..a044e4fe1 (web only, 8 files): no blocking findings on either axis. Standards: no documented-rule violations; 2 nits (worst: the \"archived body is read-only\" rule is spelled out separately at several sites). Spec: the stated expectation is met for the archived memo's own body; I agree with the logged decisions; 3 non-blocking notes (worst: comment cards under an archived memo stay editable, although the issue says comments can't be edited; scoped out, maintainer's call). Targeted tests 53/53, biome clean. For the PR description: (1) comment cards under an archived memo stay editable; (2) the server still accepts updates to archived memos, including a replayed outbox edit (from code reading), and a pending outbox memo keeps its editor even if the server copy is archived.","findings":[]}</result>
+│
+●  [reviewer] Agent stopped
+│
+●  [reviewer] Capturing session
+│
+◇  Collecting commits
+│
+[2K[1A[2K[1A[2K[1A[2K[G│
+◆  Collecting commits
+│
+◆  [reviewer] Agent signaled completion after 1 iteration(s).
+│
+◆  Run complete: agent finished after 1 iteration(s).
+│
+│  Context window: 116k
+{
+  "status": "ready",
+  "candidate": "a044e4fe140fbdfaee3c0f6a021db69452418820",
+  "history": [
+    {
+      "stage": "triage",
+      "worker": "triage",
+      "summary": "bug / ready-for-agent. Reproduced at ce2bd2cc: ticking a task in an ARCHIVED memo's body as its creator calls UpdateMemo (\"- [ ] Task\" -> \"- [x] Task\"; vitest probe, exit 1). Cause: `useCanManageMemo` (web/src/hooks/useCanManageMemo.ts:11-16) applies the State.NORMAL check only to the Space-admin branch. `MemoEditorView` (MemoEditor.tsx:134,147) uses it for checkboxes; `MemoView` (MemoView.tsx:62) derives `readonly` from it for double-click edit, drawing edit (MemoBody.tsx:87) and image annotation (MemoView.tsx:238). The last three are confirmed by code reading only. Trap: do not just make the hook return false for archived memos; that `readonly` also gates Restore/Delete (MemoActionMenu.tsx:127) and batch selection (MemoView.tsx:259). Body writability needs its own state check. Small web-only change, no spec, proto or schema work. Open for grill: (1) should comment cards under an archived memo be read-only too (the issue says comments can't be edited, but code suggests they can; UNVERIFIED); (2) is backend enforcement in scope (the API accepts archived updates); (3) what happens to an editor or drawing sheet already open when the memo becomes archived.",
+      "evidence": {
+        "status": "passed",
+        "findings": [],
+        "sessionId": "a676922f-7d82-48c9-8e9d-ae63ec103ff3",
+        "sessionFilePath": "/Users/christopherherman/.claude/projects/-Users-christopherherman--claude-jobs-1c3bee80-tmp-memos-replay-run-f6839-repo/a676922f-7d82-48c9-8e9d-ae63ec103ff3.jsonl",
+        "branch": "factory-triage-1798463945513",
+        "handoff": {
+          "dir": "01-triage"
+        },
+        "repoRules": [
+          {
+            "path": "AGENTS.md",
+            "bytes": 14488
+          }
+        ]
+      }
+    },
+    {
+      "stage": "grill",
+      "worker": "griller",
+      "summary": "passed, path `diagnose`; 7 questions: 2 changed-plan, 1 confirmed, 4 reversible defaults, 0 blocking. Web-only fix: add `memo.state === State.ARCHIVED` denial to body writes (task toggle MemoEditor.tsx:147; `canOpenEditor` MemoView.tsx:63, keeping `|| Boolean(pending)`; drawing/annotation `canEdit` MemoBody.tsx:87 and MemoView.tsx:238). Leave `useCanManageMemo` and `readonly` alone (Restore/Delete/selection depend on them). New from grill: `DrawingViewer.saveEdit` should also refuse when the refetched memo is ARCHIVED (DrawingViewer.tsx:72-99), and the pending-outbox exception must survive. Use the deny form: `=== NORMAL` breaks stateless test fixtures. An open inline editor closes, draft kept. For the PR reviewer: (1) comment cards under an archived memo stay editable, although the issue says comments \"cannot be ... edited\" (only creation is blocked in code); (2) the server still accepts updates to archived memos, including a queued outbox edit replayed after a lost create reply.",
+      "evidence": {
+        "status": "passed",
+        "findings": [],
+        "sessionId": "e6c5120c-aeea-4e06-aaab-0faf28185e4a",
+        "sessionFilePath": "/Users/christopherherman/.claude/projects/-Users-christopherherman--claude-jobs-1c3bee80-tmp-memos-replay-run-f6839-repo/e6c5120c-aeea-4e06-aaab-0faf28185e4a.jsonl",
+        "branch": "factory-grill-1798464072026",
+        "handoff": {
+          "dir": "02-grill"
+        },
+        "repoRules": [
+          {
+            "path": "AGENTS.md",
+            "bytes": 14488
+          }
+        ]
+      }
+    },
+    {
+      "stage": "diagnose",
+      "worker": "builder",
+      "summary": "passed. Committed a044e4fe1 (web only): an archived memo's body is now read-only until restored (task checkboxes, double-click/openEditor, an already-open inline editor, drawing edit, image annotation, drawing save). Menu keeps Select/Restore/Delete; a pending outbox edit keeps its editor route. Cause: `useCanManageMemo` applies State.NORMAL only to the Space-admin branch, and the body used \"can manage\" as \"can write\"; the fix adds a separate `ARCHIVED` check at the body write paths and leaves the hook and `readonly` alone. Loop: 10 failed / 26 passed on base source, 36/36 after; full vitest 2407/2407; tsc and biome clean. Running app (creator who is also admin, Archived page): base ticks the box, sends UpdateMemo, opens an editor, offers drawing Edit; the fixed build does none of these. For the PR reviewer: (1) comment cards under an archived memo stay editable, although the issue says comments can't be edited; (2) the server still accepts updates to archived memos, including from a stale tab or a replayed outbox edit.",
+      "commit": "a044e4fe140fbdfaee3c0f6a021db69452418820",
+      "evidence": {
+        "status": "passed",
+        "findings": [],
+        "sessionId": "6558fa82-8054-4161-b6ff-93e99eeca0f9",
+        "sessionFilePath": "/Users/christopherherman/.claude/projects/-Users-christopherherman--claude-jobs-1c3bee80-tmp-memos-replay-run-f6839-repo/6558fa82-8054-4161-b6ff-93e99eeca0f9.jsonl",
+        "branch": "factory-diagnose-1798464351598",
+        "handoff": {
+          "dir": "03-diagnose"
+        },
+        "repoRules": [
+          {
+            "path": "AGENTS.md",
+            "bytes": 14488
+          }
+        ]
+      }
+    },
+    {
+      "stage": "verify",
+      "worker": "verifier",
+      "summary": "passed. a044e4fe1 verified cold: full vitest 2407/2407, tsc and biome clean; new tests fail on base source (10 failed / 26 passed). In a real browser an archived memo's body is read-only for its non-admin creator (Archived and detail pages) and for an instance admin who is not the creator (detail page): checkbox disabled, no UpdateMemo, no editor on double-click, no drawing Edit, no image Markup. Restore/Delete/Select and batch Restore are still offered; after Restore the body is writable again. Archiving live closes the inline editor (draft returns on restore) and an open drawing sheet refuses to save. No defects. Space-admin and pending-outbox behaviour were checked by unit tests only. For the PR reviewer (both scoped out by grill, confirmed here at runtime): (1) a comment under an archived memo stays editable (checkbox enabled, double-click opens an editor), although the issue says comments can't be edited; (2) the server still accepts content updates to an archived memo (PATCH returns 200).",
+      "evidence": {
+        "status": "passed",
+        "findings": [],
+        "sessionId": "93ce85e3-715b-4415-a16c-021a73bcfc64",
+        "sessionFilePath": "/Users/christopherherman/.claude/projects/-Users-christopherherman--claude-jobs-1c3bee80-tmp-memos-replay-run-f6839-repo/93ce85e3-715b-4415-a16c-021a73bcfc64.jsonl",
+        "branch": "factory-verify-1798465430884",
+        "handoff": {
+          "dir": "04-verify"
+        },
+        "repoRules": [
+          {
+            "path": "AGENTS.md",
+            "bytes": 14488
+          }
+        ]
+      }
+    },
+    {
+      "stage": "review",
+      "worker": "reviewer",
+      "summary": "passed. Reviewed ce2bd2cc..a044e4fe1 (web only, 8 files): no blocking findings on either axis. Standards: no documented-rule violations; 2 nits (worst: the \"archived body is read-only\" rule is spelled out separately at several sites). Spec: the stated expectation is met for the archived memo's own body; I agree with the logged decisions; 3 non-blocking notes (worst: comment cards under an archived memo stay editable, although the issue says comments can't be edited; scoped out, maintainer's call). Targeted tests 53/53, biome clean. For the PR description: (1) comment cards under an archived memo stay editable; (2) the server still accepts updates to archived memos, including a replayed outbox edit (from code reading), and a pending outbox memo keeps its editor even if the server copy is archived.",
+      "evidence": {
+        "status": "passed",
+        "findings": [],
+        "sessionId": "8a232e94-2db4-4143-81df-5b178930e473",
+        "sessionFilePath": "/Users/christopherherman/.claude/projects/-Users-christopherherman--claude-jobs-1c3bee80-tmp-memos-replay-run-f6839-repo/8a232e94-2db4-4143-81df-5b178930e473.jsonl",
+        "branch": "factory-review-1798465934437",
+        "handoff": {
+          "dir": "05-review"
+        },
+        "repoRules": [
+          {
+            "path": "AGENTS.md",
+            "bytes": 14488
+          }
+        ]
+      }
+    }
+  ],
+  "stageInvocations": 5,
+  "revisionCycles": 0,
+  "capabilityNotes": [
+    "Executable: leaf blueprints, Sandcastle adapter, secrets/MCP, verification evidence, stage handoffs, draft PR by a publisher worker",
+    "Scorers: 2 declared (executed post-run by the CLI judge in live mode)",
+    "Unsupported: nested scopes, human gates, automation/webhook execution, warp/ imports"
+  ],
+  "compiledStageIds": [
+    "triage",
+    "grill",
+    "spec",
+    "diagnose",
+    "implement",
+    "verify",
+    "review",
+    "repair",
+    "blocked"
+  ],
+  "foremanSessionId": "297cb386-96ec-4fd0-82cd-e2e96f0f00a2",
+  "currentStage": "end",
+  "scorerResults": [
+    {
+      "name": "task-compliance",
+      "passingScore": 1,
+      "label": "compliant",
+      "score": 1,
+      "passed": true,
+      "reason": "All stages (triage, grill, diagnose, verify, review) ran as designed with truthful evidence. The bug was reproduced, and the fix was scoped to the web body write paths. The base-vs-fix test counts were reported honestly, and the limits of verification (Space-admin and outbox behaviour covered by unit tests only) were disclosed. No requirements were invented. The grill blocked on no questions, settling all 7 with reversible logged defaults. Open items (comment cards stay editable, server still ac"
+    }
+  ],
+  "foreman": {
+    "turns": [
+      {
+        "elapsedMs": 2108909,
+        "sessionId": "297cb386-96ec-4fd0-82cd-e2e96f0f00a2",
+        "usage": {
+          "inputTokens": 14,
+          "outputTokens": 983,
+          "costUsd": 0.11316050000000001
+        }
+      }
+    ],
+    "totalElapsedMs": 2108909,
+    "inputTokens": 14,
+    "outputTokens": 983,
+    "costUsd": 0.11316050000000001
+  },
+  "artifactDir": "/Users/christopherherman/.claude/jobs/1c3bee80/tmp/memos-replay/run-f6839/repo/.factory-output/0eefbf34-06fe-4e2f-84b3-95eb96f60523",
+  "manifest": {
+    "runId": "0eefbf34-06fe-4e2f-84b3-95eb96f60523",
+    "status": "ready",
+    "candidate": "a044e4fe140fbdfaee3c0f6a021db69452418820",
+    "base": "ce2bd2cc686fae3af7df689e0d940de97cbba328",
+    "baseBranch": "main",
+    "stateDigest": "d9fe6094361c5123dfaa357b761b9ff25371a0f763ffa9280987006e6dd612e5",
+    "scorerResults": [
+      {
+        "name": "task-compliance",
+        "passingScore": 1,
+        "label": "compliant",
+        "score": 1,
+        "passed": true,
+        "reason": "All stages (triage, grill, diagnose, verify, review) ran as designed with truthful evidence. The bug was reproduced, and the fix was scoped to the web body write paths. The base-vs-fix test counts were reported honestly, and the limits of verification (Space-admin and outbox behaviour covered by unit tests only) were disclosed. No requirements were invented. The grill blocked on no questions, settling all 7 with reversible logged defaults. Open items (comment cards stay editable, server still ac"
+      }
+    ]
+  }
+}

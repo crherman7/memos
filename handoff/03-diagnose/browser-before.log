@@ -1,0 +1,9 @@
+http 401 http://127.0.0.1:3002/memos.api.AuthService/RefreshToken
+console Failed to load resource: the server responded with a status of 401 (Unauthorized)
+pageerror Incorrect locale information provided
+console Failed to initialize instance profile: ConnectError: [unknown] Failed to fetch
+    at ConnectError.from (http://127.0.0.1:3002/node_modules/.vite/deps/esm-BWS1oTKe.js?v=5fadf9c4:167:11)
+    at abort (http://127.0.0.1:3002/node_modules/.vite/deps/esm-BWS1oTKe.js?v=5fadf9c4:3427:131)
+    at async Object.unary (http://127.0.0.1:3002/node_modules/.vite/deps/@connectrpc_connect-web.js?v=7d3553e5:79:11)
+pageerror Incorrect locale information provided
+pageerror Incorrect locale information provided

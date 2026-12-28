@@ -1,0 +1,26 @@
+createBob 200
+pageerror Incorrect locale information provided
+pageerror Incorrect locale information provided
+after-creator-archived {"disabled":true,"checked":false,"editors":0,"selectedText":"","updateRequests":0,"serverContent":"- [ ] Task AAA","/drawing-2026/":["Close","Zoom 100%"],"/photo/":["Show attachment details","Close preview","Zoom out","Zoom in","Reset zoom","Previous item","Next item"]}
+creatorMenu ["Select","Restore","Delete"]
+selectionUI ["Memos","Search","1","2","3","4","5","6","7","8","9","10","11","12","13","14","15","16","17","18","19","20","21","22","23","24","25","26","27","28","29","30","31","Create view","1 selected","Restore"]
+selectionAria 1
+pageerror Incorrect locale information provided
+after-creator-detail {"disabled":true,"checked":false,"editors":0,"selectedText":"","updateRequests":0,"serverContent":"- [ ] Task DET","/drawing-2026/":["Close","Zoom 100%"],"/photo/":["Show attachment details","Close preview","Zoom out","Zoom in","Reset zoom","Previous item","Next item"]}
+detailSidebarEditButtons 0
+pageerror Incorrect locale information provided
+pageerror Incorrect locale information provided
+after-admin-detail {"disabled":true,"checked":false,"editors":0,"selectedText":"","updateRequests":0,"serverContent":"- [ ] Task DET","/drawing-2026/":["Close","Zoom 100%"],"/photo/":["Show attachment details","Close preview","Zoom out","Zoom in","Reset zoom","Previous item","Next item"]}
+adminMenu ["Restore","Delete"]
+pageerror Incorrect locale information provided
+pageerror Incorrect locale information provided
+restored {"state":"NORMAL","content":"- [x] Task AAA","editors":1,"drawingButtons":["Close","Edit","Zoom 100%"]}
+pageerror Incorrect locale information provided
+liveArchiveEditor {"editorsBefore":1,"editorsAfter":0,"serverContent":"- [ ] Task LIVE\n\nLine LIVE","editorsAfterRestore":1,"draftShown":1}
+pageerror Incorrect locale information provided
+liveArchiveDrawing {"buttons":["Close","Select","Pen","Eraser","Rectangle","Ellipse","Arrow","Text","Color and width","Undo","Redo","Insert image","Save","Zoom 100%"],"saveDisabled":false,"after":["Close","Select","Pen","Eraser","Rectangle","Ellipse","Arrow","Text","Color and width","Undo","Redo","Insert image","The destination is unavailable.","Save","Zoom 100%"],"updateRequests":0,"attachmentsSame":true}
+pageerror Incorrect locale information provided
+locator.waitFor: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('article').filter({ hasText: 'Line COMMENT' }).last() to be visible
+

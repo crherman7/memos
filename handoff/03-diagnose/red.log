@@ -1,0 +1,995 @@
+ WARN  Unsupported engine: wanted: {"node":">=24"} (current: {"node":"v22.24.0","pnpm":"11.0.1"})
+
+ RUN  v5.1.2 /home/agent/workspace/web
+
+ ❯ tests/memo-view-archived.test.tsx (10 tests | 6 failed) 77ms
+   ❯ an archived memo's card, for its creator (5)
+     × opens no editor on double-click or on request 33ms
+     × offers no drawing edit or image annotation 5ms
+     × closes an open editor when the memo is archived 7ms
+   ❯ an archived memo's card, for its instance admin (5)
+     × opens no editor on double-click or on request 4ms
+     × offers no drawing edit or image annotation 3ms
+     × closes an open editor when the memo is archived 4ms
+ ❯ tests/memo-editor-view.test.tsx (10 tests | 2 failed) 288ms
+   ❯ MemoEditor in view mode (10)
+     × keeps tasks of an archived memo locked for its creator until it is restored 15ms
+     × keeps tasks of an archived memo locked for its instance admin until it is restored 11ms
+ ❯ tests/drawing-viewer.test.tsx (16 tests | 2 failed) 3795ms
+   ❯ DrawingViewer (15)
+     × refuses to save a drawing on a memo that has been archived 1061ms
+     × does not bind a copy to a memo archived while it was uploading 1100ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 10 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/drawing-viewer.test.tsx > DrawingViewer > refuses to save a drawing on a memo that has been archived
+TestingLibraryElementError: Unable to find role="button" and name "editor.drawing.unavailable"
+
+Ignored nodes: comments, script, style
+[36m<body[39m
+  [33mstyle[39m=[32m"overflow: hidden;"[39m
+[36m>[39m
+  [36m<div[39m
+    [33maria-hidden[39m=[32m"true"[39m
+    [33mdata-base-ui-inert[39m=[32m""[39m
+  [36m/>[39m
+  [36m<div[39m
+    [33mdata-base-ui-portal[39m=[32m""[39m
+    [33mid[39m=[32m"_r_7t_"[39m
+  [36m>[39m
+    [36m<div[39m
+      [33maria-hidden[39m=[32m"true"[39m
+      [33mdata-base-ui-inert[39m=[32m""[39m
+      [33mrole[39m=[32m"presentation"[39m
+      [33mstyle[39m=[32m"position: fixed; inset: 0px; user-select: none;"[39m
+    [36m/>[39m
+    [36m<div[39m
+      [33maria-hidden[39m=[32m"true"[39m
+      [33mclass[39m=[32m"mu-dialog-backdrop"[39m
+      [33mdata-base-ui-inert[39m=[32m""[39m
+      [33mdata-open[39m=[32m""[39m
+      [33mrole[39m=[32m"presentation"[39m
+      [33mstyle[39m=[32m"user-select: none;"[39m
+    [36m/>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"mu-dialog-viewport"[39m
+      [33mdata-open[39m=[32m""[39m
+      [33mrole[39m=[32m"presentation"[39m
+    [36m>[39m
+      [36m<span[39m
+        [33maria-hidden[39m=[32m"true"[39m
+        [33mdata-base-ui-focus-guard[39m=[32m""[39m
+        [33mdata-base-ui-inert[39m=[32m""[39m
+        [33mdata-type[39m=[32m"inside"[39m
+        [33mstyle[39m=[32m"clip-path: inset(50%); overflow: hidden; white-space: nowrap; border: 0px; padding: 0px; width: 1px; height: 1px; margin: 0px; position: fixed; top: 0px; left: 0px;"[39m
+        [33mtabindex[39m=[32m"0"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33maria-label[39m=[32m"editor.insert-menu.drawing"[39m
+        [33maria-labelledby[39m=[32m"base-ui-_r_7u_"[39m
+        [33mclass[39m=[32m"mu-dialog-popup mu-dialog-popup mu-dialog-bare mu-popup mu-base mu-s-md h-[calc(100dvh-48px)] max-h-none w-[calc(100vw-48px)] max-w-none overflow-hidden"[39m
+        [33mdata-base-ui-focusable[39m=[32m""[39m
+        [33mdata-open[39m=[32m""[39m
+        [33mid[39m=[32m"_r_7s_"[39m
+        [33mrole[39m=[32m"dialog"[39m
+        [33mstyle[39m=[32m"--nested-dialogs: 0;"[39m
+        [33mtabindex[39m=[32m"-1"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"relative h-full w-full"[39m
+          [33mstyle[39m=[32m"background: rgb(251, 250, 247);"[39m
+        [36m>[39m
+          [36m<h2[39m
+            [33mclass[39m=[32m"mu-dialog-title mu-title mu-visually-hidden"[39m
+            [33mid[39m=[32m"base-ui-_r_7u_"[39m
+          [36m>[39m
+            [0meditor.insert-menu.drawing[0m
+          [36m</h2>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"absolute inset-0"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33maria-label[39m=[32m"editor.insert-menu.drawing"[39m
+              [33mrole[39m=[32m"img"[39m
+            [36m/>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"pointer-events-none absolute inset-x-3 flex gap-2 top-[calc(12px+env(safe-area-inset-top))] items-center justify-between sm:min-h-[34px]"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"pointer-events-auto"[39m
+              [33mdata-theme[39m=[32m"light"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"flex items-center gap-3 sm:gap-0.5"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"flex items-center gap-1"[39m
+                  [33mdata-theme[39m=[32m"light"[39m
+                [36m>[39m
+                  [36m<button[39m
+                    [33maria-label[39m=[32m"common.close"[39m
+                    [33mclass[39m=[32m"mu-button mu-button-ghost mu-button-icon mu-base mu-s-sm mu-focus mu-tooltip-trigger"[39m
+                    [33mdata-base-ui-tooltip-trigger[39m=[32m""[39m
+                    [33mid[39m=[32m"base-ui-_r_80_"[39m
+                    [33mtabindex[39m=[32m"0"[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [36m<svg[39m
+                      [33maria-hidden[39m=[32m"true"[39m
+                      [33mclass[39m=[32m"lucide lucide-x"[39m
+                      [33mfill[39m=[32m"none"[39m
+                      [33mheight[39m=[32m"24"[39m
+                      [33mstroke[39m=[32m"currentColor"[39m
+                      [33mstroke-linecap[39m=[32m"round"[39m
+                      [33mstroke-linejoin[39m=[32m"round"[39m
+                      [33mstroke-width[39m=[32m"2"[39m
+                      [33mviewBox[39m=[32m"0 0 24 24"[39m
+                      [33mwidth[39m=[32m"24"[39m
+                      [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                    [36m>[39m
+                      [36m<path[39m
+                        [33md[39m=[32m"M18 6 6 18"[39m
+                      [36m/>[39m
+                      [36m<path[39m
+                        [33md[39m=[32m"m6 6 12 12"[39m
+                      [36m/>[39m
+                    [36m</svg>[39m
+                  [36m</button>[39m
+                [36m</div>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"pointer-events-auto"[39m
+              [33mdata-theme[39m=[32m"light"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"mu-button mu-button-ghost mu-base mu-s-sm mu-focus"[39m
+                [33mtabindex[39m=[32m"0"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [36m<svg[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"lucide lucide-palette"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mheight[39m=[32m"24"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-linecap[39m=[32m"round"[39m
+                  [33mstroke-linejoin[39m=[32m"round"[39m
+                  [33mstroke-width[39m=[32m"2"[39m
+                  [33mviewBox[39m=[32m"0 0 24 24"[39m
+                  [33mwidth[39m=[32m"24"[39m
+                  [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                [36m>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"[39m
+                  [36m/>[39m
+                  [36m<circle[39m
+                    [33mcx[39m=[32m"13.5"[39m
+                    [33mcy[39m=[32m"6.5"[39m
+                    [33mfill[39m=[32m"currentColor"[39m
+                    [33mr[39m=[32m".5"[39m
+                  [36m/>[39m
+                  [36m<circle[39m
+                    [33mcx[39m=[32m"17.5"[39m
+                    [33mcy[39m=[32m"10.5"[39m
+                    [33mfill[39m=[32m"currentColor"[39m
+                    [33mr[39m=[32m".5"[39m
+                  [36m/>[39m
+                  [36m<circle[39m
+                    [33mcx[39m=[32m"6.5"[39m
+                    [33mcy[39m=[32m"12.5"[39m
+                    [33mfill[39m=[32m"currentColor"[39m
+                    [33mr[39m=[32m".5"[39m
+                  [36m/>[39m
+                  [36m<circle[39m
+                    [33mcx[39m=[32m"8.5"[39m
+                    [33mcy[39m=[32m"7.5"[39m
+                    [33mfill[39m=[32m"currentColor"[39m
+                    [33mr[39m=[32m".5"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"mu-button-label"[39m
+                [36m>[39m
+                  [0mcommon.edit[0m
+                [36m</span>[39m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"pointer-events-none absolute inset-x-3 flex gap-2 bottom-[calc(12px+env(safe-area-inset-bottom))] justify-start max-sm:bottom-[calc(64px+env(safe-area-inset-bottom))]"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"pointer-events-auto"[39m
+              [33mdata-theme[39m=[32m"light"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-expanded[39m=[32m"false"[39m
+                [33maria-haspopup[39m=[32m"menu"[39m
+                [33maria-label[39m=[32m"editor.drawing.zoom 100%"[39m
+                [33mclass[39m=[32m"mu-button mu-button-ghost mu-base mu-s-sm mu-focus min-w-14 tabular-nums mu-menu-trigger"[39m
+                [33mid[39m=[32m"base-ui-_r_84_"[39m
+                [33mtabindex[39m=[32m"0"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"mu-button-label"[39m
+                [36m>[39m
+                  [0m100[0m
+                  [0m%[0m
+                [36m</span>[39m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<input[39m
+            [33maccept[39m=[32m"image/*"[39m
+            [33mclass[39m=[32m"hidden"[39m
+            [33mtype[39m=[32m"file"[39m
+          [36m/>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+      [36m<span[39m
+        [33maria-hidden[39m=[32m"true"[39m
+        [33mdata-base-ui-focus-guard[39m=[32m""[39m
+        [33mdata-base-ui-inert[39m=[32m""[39m
+        [33mdata-type[39m=[32m"inside"[39m
+        [33mstyle[39m=[32m"clip-path: inset(50%); overflow: hidden; white-space: nowrap; border: 0px; padding: 0px; width: 1px; height: 1px; margin: 0px; position: fixed; top: 0px; left: 0px;"[39m
+        [33mtabindex[39m=[32m"0"[39m
+      [36m/>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body[39m
+  [33mstyle[39m=[32m"overflow: hidden;"[39m
+[36m>[39m
+  [36m<div[39m
+    [33maria-hidden[39m=[32m"true"[39m
+    [33mdata-base-ui-inert[39m=[32m""[39m
+  [36m/>[39m
+  [36m<div[39m
+    [33mdata-base-ui-portal[39m=[32m""[39m
+    [33mid[39m=[32m"_r_7t_"[39m
+  [36m>[39m
+    [36m<div[39m
+      [33maria-hidden[39m=[32m"true"[39m
+      [33mdata-base-ui-inert[39m=[32m""[39m
+      [33mrole[39m=[32m"presentation"[39m
+      [33mstyle[39m=[32m"position: fixed; inset: 0px; user-select: none;"[39m
+    [36m/>[39m
+    [36m<div[39m
+      [33maria-hidden[39m=[32m"true"[39m
+      [33mclass[39m=[32m"mu-dialog-backdrop"[39m
+      [33mdata-base-ui-inert[39m=[32m""[39m
+      [33mdata-open[39m=[32m""[39m
+      [33mrole[39m=[32m"presentation"[39m
+      [33mstyle[39m=[32m"user-select: none;"[39m
+    [36m/>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"mu-dialog-viewport"[39m
+      [33mdata-open[39m=[32m""[39m
+      [33mrole[39m=[32m"presentation"[39m
+    [36m>[39m
+      [36m<span[39m
+        [33maria-hidden[39m=[32m"true"[39m
+        [33mdata-base-ui-focus-guard[39m=[32m""[39m
+        [33mdata-base-ui-inert[39m=[32m""[39m
+        [33mdata-type[39m=[32m"inside"[39m
+        [33mstyle[39m=[32m"clip-path: inset(50%); overflow: hidden; white-space: nowrap; border: 0px; padding: 0px; width: 1px; height: 1px; margin: 0px; position: fixed; top: 0px; left: 0px;"[39m
+        [33mtabindex[39m=[32m"0"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33maria-label[39m=[32m"editor.insert-menu.drawing"[39m
+        [33maria-labelledby[39m=[32m"base-ui-_r_7u_"[39m
+        [33mclass[39m=[32m"mu-dialog-popup mu-dialog-popup mu-dialog-bare mu-popup mu-base mu-s-md h-[calc(100dvh-48px)] max-h-none w-[calc(100vw-48px)] max-w-none overflow-hidden"[39m
+        [33mdata-base-ui-focusable[39m=[32m""[39m
+        [33mdata-open[39m=[32m""[39m
+        [33mid[39m=[32m"_r_7s_"[39m
+        [33mrole[39m=[32m"dialog"[39m
+        [33mstyle[39m=[32m"--nested-dialogs: 0;"[39m
+        [33mtabindex[39m=[32m"-1"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"relative h-full w-full"[39m
+          [33mstyle[39m=[32m"background: rgb(251, 250, 247);"[39m
+        [36m>[39m
+          [36m<h2[39m
+            [33mclass[39m=[32m"mu-dialog-title mu-title mu-visually-hidden"[39m
+            [33mid[39m=[32m"base-ui-_r_7u_"[39m
+          [36m>[39m
+            [0meditor.insert-menu.drawing[0m
+          [36m</h2>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"absolute inset-0"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33maria-label[39m=[32m"editor.insert-menu.drawing"[39m
+              [33mrole[39m=[32m"img"[39m
+            [36m/>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"pointer-events-none absolute inset-x-3 flex gap-2 top-[calc(12px+env(safe-area-inset-top))] items-center justify-between sm:min-h-[34px]"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"pointer-events-auto"[39m
+              [33mdata-theme[39m=[32m"light"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"flex items-center gap-3 sm:gap-0.5"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"flex items-center gap-1"[39m
+                  [33mdata-theme[39m=[32m"light"[39m
+                [36m>[39m
+                  [36m<button[39m
+                    [33maria-label[39m=[32m"common.close"[39m
+                    [33mclass[39m=[32m"mu-button mu-button-ghost mu-button-icon mu-base mu-s-sm mu-focus mu-tooltip-trigger"[39m
+                    [33mdata-base-ui-tooltip-trigger[39m=[32m""[39m
+                    [33mid[39m=[32m"base-ui-_r_80_"[39m
+                    [33mtabindex[39m=[32m"0"[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [36m<svg[39m
+                      [33maria-hidden[39m=[32m"true"[39m
+                      [33mclass[39m=[32m"lucide lucide-x"[39m
+                      [33mfill[39m=[32m"none"[39m
+                      [33mheight[39m=[32m"24"[39m
+                      [33mstroke[39m=[32m"currentColor"[39m
+                      [33mstroke-linecap[39m=[32m"round"[39m
+                      [33mstroke-linejoin[39m=[32m"round"[39m
+                      [33mstroke-width[39m=[32m"2"[39m
+                      [33mviewBox[39m=[32m"0 0 24 24"[39m
+                      [33mwidth[39m=[32m"24"[39m
+                      [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                    [36m>[39m
+                      [36m<path[39m
+                        [33md[39m=[32m"M18 6 6 18"[39m
+                      [36m/>[39m
+                      [36m<path[39m
+                        [33md[39m=[32m"m6 6 12 12"[39m
+                      [36m/>[39m
+                    [36m</svg>[39m
+                  [36m</button>[39m
+                [36m</div>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"pointer-events-auto"[39m
+              [33mdata-theme[39m=[32m"light"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"mu-button mu-button-ghost mu-base mu-s-sm mu-focus"[39m
+                [33mtabindex[39m=[32m"0"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [36m<svg[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"lucide lucide-palette"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mheight[39m=[32m"24"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-linecap[39m=[32m"round"[39m
+                  [33mstroke-linejoin[39m=[32m"round"[39m
+                  [33mstroke-width[39m=[32m"2"[39m
+                  [33mviewBox[39m=[32m"0 0 24 24"[39m
+                  [33mwidth[39m=[32m"24"[39m
+                  [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                [36m>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"[39m
+                  [36m/>[39m
+                  [36m<circle[39m
+                    [33mcx[39m=[32m"13.5"[39m
+                    [33mcy[39m=[32m"6.5"[39m
+                    [33mfill[39m=[32m"currentColor"[39m
+                    [33mr[39m=[32m".5"[39m
+                  [36m/>[39m
+                  [36m<circle[39m
+                    [33mcx[39m=[32m"17.5"[39m
+                    [33mcy[39m=[32m"10.5"[39m
+                    [33mfill[39m=[32m"currentColor"[39m
+                    [33mr[39m=[32m".5"[39m
+                  [36m/>[39m
+                  [36m<circle[39m
+                    [33mcx[39m=[32m"6.5"[39m
+                    [33mcy[39m=[32m"12.5"[39m
+                    [33mfill[39m=[32m"currentColor"[39m
+                    [33mr[39m=[32m".5"[39m
+                  [36m/>[39m
+                  [36m<circle[39m
+                    [33mcx[39m=[32m"8.5"[39m
+                    [33mcy[39m=[32m"7.5"[39m
+                    [33mfill[39m=[32m"currentColor"[39m
+                    [33mr[39m=[32m".5"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"mu-button-label"[39m
+                [36m>[39m
+                  [0mcommon.edit[0m
+                [36m</span>[39m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"pointer-events-none absolute inset-x-3 flex gap-2 bottom-[calc(12px+env(safe-area-inset-bottom))] justify-start max-sm:bottom-[calc(64px+env(safe-area-inset-bottom))]"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"pointer-events-auto"[39m
+              [33mdata-theme[39m=[32m"light"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-expanded[39m=[32m"false"[39m
+                [33maria-haspopup[39m=[32m"menu"[39m
+                [33maria-label[39m=[32m"editor.drawing.zoom 100%"[39m
+                [33mclass[39m=[32m"mu-button mu-button-ghost mu-base mu-s-sm mu-focus min-w-14 tabular-nums mu-menu-trigger"[39m
+                [33mid[39m=[32m"base-ui-_r_84_"[39m
+                [33mtabindex[39m=[32m"0"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"mu-button-label"[39m
+                [36m>[39m
+                  [0m100[0m
+                  [0m%[0m
+                [36m</span>[39m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<input[39m
+            [33maccept[39m=[32m"image/*"[39m
+            [33mclass[39m=[32m"hidden"[39m
+            [33mtype[39m=[32m"file"[39m
+          [36m/>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+      [36m<span[39m
+        [33maria-hidden[39m=[32m"true"[39m
+        [33mdata-base-ui-focus-guard[39m=[32m""[39m
+        [33mdata-base-ui-inert[39m=[32m""[39m
+        [33mdata-type[39m=[32m"inside"[39m
+        [33mstyle[39m=[32m"clip-path: inset(50%); overflow: hidden; white-space: nowrap; border: 0px; padding: 0px; width: 1px; height: 1px; margin: 0px; position: fixed; top: 0px; left: 0px;"[39m
+        [33mtabindex[39m=[32m"0"[39m
+      [36m/>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper node_modules/.pnpm/@testing-library+dom@10.4.1/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ node_modules/.pnpm/@testing-library+dom@10.4.1/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ tests/drawing-viewer.test.tsx:212:25
+    210|     fireEvent.click(await screen.findByRole("button", { name: "common.…
+    211|
+    212|     expect(await screen.findByRole("button", { name: "editor.drawing.u…
+       |                         ^
+    213|     expect(mocks.uploadFile).not.toHaveBeenCalled();
+    214|     expect(mocks.updateMemo).not.toHaveBeenCalled();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  tests/drawing-viewer.test.tsx > DrawingViewer > does not bind a copy to a memo archived while it was uploading
+TestingLibraryElementError: Unable to find role="button" and name "editor.drawing.unavailable"
+
+Ignored nodes: comments, script, style
+[36m<body[39m
+  [33mstyle[39m=[32m"overflow: hidden;"[39m
+[36m>[39m
+  [36m<div[39m
+    [33maria-hidden[39m=[32m"true"[39m
+    [33mdata-base-ui-inert[39m=[32m""[39m
+  [36m/>[39m
+  [36m<div[39m
+    [33mdata-base-ui-portal[39m=[32m""[39m
+    [33mid[39m=[32m"_r_98_"[39m
+  [36m>[39m
+    [36m<div[39m
+      [33maria-hidden[39m=[32m"true"[39m
+      [33mdata-base-ui-inert[39m=[32m""[39m
+      [33mrole[39m=[32m"presentation"[39m
+      [33mstyle[39m=[32m"position: fixed; inset: 0px; user-select: none;"[39m
+    [36m/>[39m
+    [36m<div[39m
+      [33maria-hidden[39m=[32m"true"[39m
+      [33mclass[39m=[32m"mu-dialog-backdrop"[39m
+      [33mdata-base-ui-inert[39m=[32m""[39m
+      [33mdata-open[39m=[32m""[39m
+      [33mrole[39m=[32m"presentation"[39m
+      [33mstyle[39m=[32m"user-select: none;"[39m
+    [36m/>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"mu-dialog-viewport"[39m
+      [33mdata-open[39m=[32m""[39m
+      [33mrole[39m=[32m"presentation"[39m
+    [36m>[39m
+      [36m<span[39m
+        [33maria-hidden[39m=[32m"true"[39m
+        [33mdata-base-ui-focus-guard[39m=[32m""[39m
+        [33mdata-base-ui-inert[39m=[32m""[39m
+        [33mdata-type[39m=[32m"inside"[39m
+        [33mstyle[39m=[32m"clip-path: inset(50%); overflow: hidden; white-space: nowrap; border: 0px; padding: 0px; width: 1px; height: 1px; margin: 0px; position: fixed; top: 0px; left: 0px;"[39m
+        [33mtabindex[39m=[32m"0"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33maria-label[39m=[32m"editor.insert-menu.drawing"[39m
+        [33maria-labelledby[39m=[32m"base-ui-_r_99_"[39m
+        [33mclass[39m=[32m"mu-dialog-popup mu-dialog-popup mu-dialog-bare mu-popup mu-base mu-s-md h-[calc(100dvh-48px)] max-h-none w-[calc(100vw-48px)] max-w-none overflow-hidden"[39m
+        [33mdata-base-ui-focusable[39m=[32m""[39m
+        [33mdata-open[39m=[32m""[39m
+        [33mid[39m=[32m"_r_97_"[39m
+        [33mrole[39m=[32m"dialog"[39m
+        [33mstyle[39m=[32m"--nested-dialogs: 0;"[39m
+        [33mtabindex[39m=[32m"-1"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"relative h-full w-full"[39m
+          [33mstyle[39m=[32m"background: rgb(251, 250, 247);"[39m
+        [36m>[39m
+          [36m<h2[39m
+            [33mclass[39m=[32m"mu-dialog-title mu-title mu-visually-hidden"[39m
+            [33mid[39m=[32m"base-ui-_r_99_"[39m
+          [36m>[39m
+            [0meditor.insert-menu.drawing[0m
+          [36m</h2>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"absolute inset-0"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33maria-label[39m=[32m"editor.insert-menu.drawing"[39m
+              [33mrole[39m=[32m"img"[39m
+            [36m/>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"pointer-events-none absolute inset-x-3 flex gap-2 top-[calc(12px+env(safe-area-inset-top))] items-center justify-between sm:min-h-[34px]"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"pointer-events-auto"[39m
+              [33mdata-theme[39m=[32m"light"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"flex items-center gap-3 sm:gap-0.5"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"flex items-center gap-1"[39m
+                  [33mdata-theme[39m=[32m"light"[39m
+                [36m>[39m
+                  [36m<button[39m
+                    [33maria-label[39m=[32m"common.close"[39m
+                    [33mclass[39m=[32m"mu-button mu-button-ghost mu-button-icon mu-base mu-s-sm mu-focus mu-tooltip-trigger"[39m
+                    [33mdata-base-ui-tooltip-trigger[39m=[32m""[39m
+                    [33mid[39m=[32m"base-ui-_r_9b_"[39m
+                    [33mtabindex[39m=[32m"0"[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [36m<svg[39m
+                      [33maria-hidden[39m=[32m"true"[39m
+                      [33mclass[39m=[32m"lucide lucide-x"[39m
+                      [33mfill[39m=[32m"none"[39m
+                      [33mheight[39m=[32m"24"[39m
+                      [33mstroke[39m=[32m"currentColor"[39m
+                      [33mstroke-linecap[39m=[32m"round"[39m
+                      [33mstroke-linejoin[39m=[32m"round"[39m
+                      [33mstroke-width[39m=[32m"2"[39m
+                      [33mviewBox[39m=[32m"0 0 24 24"[39m
+                      [33mwidth[39m=[32m"24"[39m
+                      [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                    [36m>[39m
+                      [36m<path[39m
+                        [33md[39m=[32m"M18 6 6 18"[39m
+                      [36m/>[39m
+                      [36m<path[39m
+                        [33md[39m=[32m"m6 6 12 12"[39m
+                      [36m/>[39m
+                    [36m</svg>[39m
+                  [36m</button>[39m
+                [36m</div>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"pointer-events-auto"[39m
+              [33mdata-theme[39m=[32m"light"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"mu-button mu-button-ghost mu-base mu-s-sm mu-focus"[39m
+                [33mtabindex[39m=[32m"0"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [36m<svg[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"lucide lucide-palette"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mheight[39m=[32m"24"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-linecap[39m=[32m"round"[39m
+                  [33mstroke-linejoin[39m=[32m"round"[39m
+                  [33mstroke-width[39m=[32m"2"[39m
+                  [33mviewBox[39m=[32m"0 0 24 24"[39m
+                  [33mwidth[39m=[32m"24"[39m
+                  [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                [36m>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"[39m
+                  [36m/>[39m
+                  [36m<circle[39m
+                    [33mcx[39m=[32m"13.5"[39m
+                    [33mcy[39m=[32m"6.5"[39m
+                    [33mfill[39m=[32m"currentColor"[39m
+                    [33mr[39m=[32m".5"[39m
+                  [36m/>[39m
+                  [36m<circle[39m
+                    [33mcx[39m=[32m"17.5"[39m
+                    [33mcy[39m=[32m"10.5"[39m
+                    [33mfill[39m=[32m"currentColor"[39m
+                    [33mr[39m=[32m".5"[39m
+                  [36m/>[39m
+                  [36m<circle[39m
+                    [33mcx[39m=[32m"6.5"[39m
+                    [33mcy[39m=[32m"12.5"[39m
+                    [33mfill[39m=[32m"currentColor"[39m
+                    [33mr[39m=[32m".5"[39m
+                  [36m/>[39m
+                  [36m<circle[39m
+                    [33mcx[39m=[32m"8.5"[39m
+                    [33mcy[39m=[32m"7.5"[39m
+                    [33mfill[39m=[32m"currentColor"[39m
+                    [33mr[39m=[32m".5"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"mu-button-label"[39m
+                [36m>[39m
+                  [0mcommon.edit[0m
+                [36m</span>[39m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"pointer-events-none absolute inset-x-3 flex gap-2 bottom-[calc(12px+env(safe-area-inset-bottom))] justify-start max-sm:bottom-[calc(64px+env(safe-area-inset-bottom))]"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"pointer-events-auto"[39m
+              [33mdata-theme[39m=[32m"light"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-expanded[39m=[32m"false"[39m
+                [33maria-haspopup[39m=[32m"menu"[39m
+                [33maria-label[39m=[32m"editor.drawing.zoom 100%"[39m
+                [33mclass[39m=[32m"mu-button mu-button-ghost mu-base mu-s-sm mu-focus min-w-14 tabular-nums mu-menu-trigger"[39m
+                [33mid[39m=[32m"base-ui-_r_9f_"[39m
+                [33mtabindex[39m=[32m"0"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"mu-button-label"[39m
+                [36m>[39m
+                  [0m100[0m
+                  [0m%[0m
+                [36m</span>[39m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<input[39m
+            [33maccept[39m=[32m"image/*"[39m
+            [33mclass[39m=[32m"hidden"[39m
+            [33mtype[39m=[32m"file"[39m
+          [36m/>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+      [36m<span[39m
+        [33maria-hidden[39m=[32m"true"[39m
+        [33mdata-base-ui-focus-guard[39m=[32m""[39m
+        [33mdata-base-ui-inert[39m=[32m""[39m
+        [33mdata-type[39m=[32m"inside"[39m
+        [33mstyle[39m=[32m"clip-path: inset(50%); overflow: hidden; white-space: nowrap; border: 0px; padding: 0px; width: 1px; height: 1px; margin: 0px; position: fixed; top: 0px; left: 0px;"[39m
+        [33mtabindex[39m=[32m"0"[39m
+      [36m/>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body[39m
+  [33mstyle[39m=[32m"overflow: hidden;"[39m
+[36m>[39m
+  [36m<div[39m
+    [33maria-hidden[39m=[32m"true"[39m
+    [33mdata-base-ui-inert[39m=[32m""[39m
+  [36m/>[39m
+  [36m<div[39m
+    [33mdata-base-ui-portal[39m=[32m""[39m
+    [33mid[39m=[32m"_r_98_"[39m
+  [36m>[39m
+    [36m<div[39m
+      [33maria-hidden[39m=[32m"true"[39m
+      [33mdata-base-ui-inert[39m=[32m""[39m
+      [33mrole[39m=[32m"presentation"[39m
+      [33mstyle[39m=[32m"position: fixed; inset: 0px; user-select: none;"[39m
+    [36m/>[39m
+    [36m<div[39m
+      [33maria-hidden[39m=[32m"true"[39m
+      [33mclass[39m=[32m"mu-dialog-backdrop"[39m
+      [33mdata-base-ui-inert[39m=[32m""[39m
+      [33mdata-open[39m=[32m""[39m
+      [33mrole[39m=[32m"presentation"[39m
+      [33mstyle[39m=[32m"user-select: none;"[39m
+    [36m/>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"mu-dialog-viewport"[39m
+      [33mdata-open[39m=[32m""[39m
+      [33mrole[39m=[32m"presentation"[39m
+    [36m>[39m
+      [36m<span[39m
+        [33maria-hidden[39m=[32m"true"[39m
+        [33mdata-base-ui-focus-guard[39m=[32m""[39m
+        [33mdata-base-ui-inert[39m=[32m""[39m
+        [33mdata-type[39m=[32m"inside"[39m
+        [33mstyle[39m=[32m"clip-path: inset(50%); overflow: hidden; white-space: nowrap; border: 0px; padding: 0px; width: 1px; height: 1px; margin: 0px; position: fixed; top: 0px; left: 0px;"[39m
+        [33mtabindex[39m=[32m"0"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33maria-label[39m=[32m"editor.insert-menu.drawing"[39m
+        [33maria-labelledby[39m=[32m"base-ui-_r_99_"[39m
+        [33mclass[39m=[32m"mu-dialog-popup mu-dialog-popup mu-dialog-bare mu-popup mu-base mu-s-md h-[calc(100dvh-48px)] max-h-none w-[calc(100vw-48px)] max-w-none overflow-hidden"[39m
+        [33mdata-base-ui-focusable[39m=[32m""[39m
+        [33mdata-open[39m=[32m""[39m
+        [33mid[39m=[32m"_r_97_"[39m
+        [33mrole[39m=[32m"dialog"[39m
+        [33mstyle[39m=[32m"--nested-dialogs: 0;"[39m
+        [33mtabindex[39m=[32m"-1"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"relative h-full w-full"[39m
+          [33mstyle[39m=[32m"background: rgb(251, 250, 247);"[39m
+        [36m>[39m
+          [36m<h2[39m
+            [33mclass[39m=[32m"mu-dialog-title mu-title mu-visually-hidden"[39m
+            [33mid[39m=[32m"base-ui-_r_99_"[39m
+          [36m>[39m
+            [0meditor.insert-menu.drawing[0m
+          [36m</h2>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"absolute inset-0"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33maria-label[39m=[32m"editor.insert-menu.drawing"[39m
+              [33mrole[39m=[32m"img"[39m
+            [36m/>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"pointer-events-none absolute inset-x-3 flex gap-2 top-[calc(12px+env(safe-area-inset-top))] items-center justify-between sm:min-h-[34px]"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"pointer-events-auto"[39m
+              [33mdata-theme[39m=[32m"light"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"flex items-center gap-3 sm:gap-0.5"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"flex items-center gap-1"[39m
+                  [33mdata-theme[39m=[32m"light"[39m
+                [36m>[39m
+                  [36m<button[39m
+                    [33maria-label[39m=[32m"common.close"[39m
+                    [33mclass[39m=[32m"mu-button mu-button-ghost mu-button-icon mu-base mu-s-sm mu-focus mu-tooltip-trigger"[39m
+                    [33mdata-base-ui-tooltip-trigger[39m=[32m""[39m
+                    [33mid[39m=[32m"base-ui-_r_9b_"[39m
+                    [33mtabindex[39m=[32m"0"[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [36m<svg[39m
+                      [33maria-hidden[39m=[32m"true"[39m
+                      [33mclass[39m=[32m"lucide lucide-x"[39m
+                      [33mfill[39m=[32m"none"[39m
+                      [33mheight[39m=[32m"24"[39m
+                      [33mstroke[39m=[32m"currentColor"[39m
+                      [33mstroke-linecap[39m=[32m"round"[39m
+                      [33mstroke-linejoin[39m=[32m"round"[39m
+                      [33mstroke-width[39m=[32m"2"[39m
+                      [33mviewBox[39m=[32m"0 0 24 24"[39m
+                      [33mwidth[39m=[32m"24"[39m
+                      [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                    [36m>[39m
+                      [36m<path[39m
+                        [33md[39m=[32m"M18 6 6 18"[39m
+                      [36m/>[39m
+                      [36m<path[39m
+                        [33md[39m=[32m"m6 6 12 12"[39m
+                      [36m/>[39m
+                    [36m</svg>[39m
+                  [36m</button>[39m
+                [36m</div>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"pointer-events-auto"[39m
+              [33mdata-theme[39m=[32m"light"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"mu-button mu-button-ghost mu-base mu-s-sm mu-focus"[39m
+                [33mtabindex[39m=[32m"0"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [36m<svg[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"lucide lucide-palette"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mheight[39m=[32m"24"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-linecap[39m=[32m"round"[39m
+                  [33mstroke-linejoin[39m=[32m"round"[39m
+                  [33mstroke-width[39m=[32m"2"[39m
+                  [33mviewBox[39m=[32m"0 0 24 24"[39m
+                  [33mwidth[39m=[32m"24"[39m
+                  [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                [36m>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"[39m
+                  [36m/>[39m
+                  [36m<circle[39m
+                    [33mcx[39m=[32m"13.5"[39m
+                    [33mcy[39m=[32m"6.5"[39m
+                    [33mfill[39m=[32m"currentColor"[39m
+                    [33mr[39m=[32m".5"[39m
+                  [36m/>[39m
+                  [36m<circle[39m
+                    [33mcx[39m=[32m"17.5"[39m
+                    [33mcy[39m=[32m"10.5"[39m
+                    [33mfill[39m=[32m"currentColor"[39m
+                    [33mr[39m=[32m".5"[39m
+                  [36m/>[39m
+                  [36m<circle[39m
+                    [33mcx[39m=[32m"6.5"[39m
+                    [33mcy[39m=[32m"12.5"[39m
+                    [33mfill[39m=[32m"currentColor"[39m
+                    [33mr[39m=[32m".5"[39m
+                  [36m/>[39m
+                  [36m<circle[39m
+                    [33mcx[39m=[32m"8.5"[39m
+                    [33mcy[39m=[32m"7.5"[39m
+                    [33mfill[39m=[32m"currentColor"[39m
+                    [33mr[39m=[32m".5"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"mu-button-label"[39m
+                [36m>[39m
+                  [0mcommon.edit[0m
+                [36m</span>[39m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"pointer-events-none absolute inset-x-3 flex gap-2 bottom-[calc(12px+env(safe-area-inset-bottom))] justify-start max-sm:bottom-[calc(64px+env(safe-area-inset-bottom))]"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"pointer-events-auto"[39m
+              [33mdata-theme[39m=[32m"light"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-expanded[39m=[32m"false"[39m
+                [33maria-haspopup[39m=[32m"menu"[39m
+                [33maria-label[39m=[32m"editor.drawing.zoom 100%"[39m
+                [33mclass[39m=[32m"mu-button mu-button-ghost mu-base mu-s-sm mu-focus min-w-14 tabular-nums mu-menu-trigger"[39m
+                [33mid[39m=[32m"base-ui-_r_9f_"[39m
+                [33mtabindex[39m=[32m"0"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"mu-button-label"[39m
+                [36m>[39m
+                  [0m100[0m
+                  [0m%[0m
+                [36m</span>[39m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<input[39m
+            [33maccept[39m=[32m"image/*"[39m
+            [33mclass[39m=[32m"hidden"[39m
+            [33mtype[39m=[32m"file"[39m
+          [36m/>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+      [36m<span[39m
+        [33maria-hidden[39m=[32m"true"[39m
+        [33mdata-base-ui-focus-guard[39m=[32m""[39m
+        [33mdata-base-ui-inert[39m=[32m""[39m
+        [33mdata-type[39m=[32m"inside"[39m
+        [33mstyle[39m=[32m"clip-path: inset(50%); overflow: hidden; white-space: nowrap; border: 0px; padding: 0px; width: 1px; height: 1px; margin: 0px; position: fixed; top: 0px; left: 0px;"[39m
+        [33mtabindex[39m=[32m"0"[39m
+      [36m/>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper node_modules/.pnpm/@testing-library+dom@10.4.1/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ node_modules/.pnpm/@testing-library+dom@10.4.1/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ tests/drawing-viewer.test.tsx:228:25
+    226|     fireEvent.click(await screen.findByRole("button", { name: "editor.…
+    227|
+    228|     expect(await screen.findByRole("button", { name: "editor.drawing.u…
+       |                         ^
+    229|     expect(mocks.uploadFile).toHaveBeenCalledOnce();
+    230|     expect(mocks.updateMemo).not.toHaveBeenCalled();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  tests/memo-editor-view.test.tsx > MemoEditor in view mode > keeps tasks of an archived memo locked for its creator until it is restored
+ FAIL  tests/memo-editor-view.test.tsx > MemoEditor in view mode > keeps tasks of an archived memo locked for its instance admin until it is restored
+Error: [2mexpect([22m[31melement[39m[2m).toBeDisabled()[22m
+
+Received element is not disabled:
+  [31m<input
+  aria-label="First"
+  class="mbe-checkbox"
+  tabindex="0"
+  type="checkbox"
+/>[39m
+ ❯ tests/memo-editor-view.test.tsx:115:20
+    113|     const { container } = renderMemo(archived.name);
+    114|     const task = () => container.querySelector<HTMLInputElement>("inpu…
+    115|     expect(task()).toBeDisabled();
+       |                    ^
+    116|     await act(async () => fireEvent.mouseDown(task()));
+    117|     expect(api.updateMemo).not.toHaveBeenCalled();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  tests/memo-view-archived.test.tsx > an archived memo's card, for its creator > opens no editor on double-click or on request
+ FAIL  tests/memo-view-archived.test.tsx > an archived memo's card, for its instance admin > opens no editor on double-click or on request
+Error: [2mexpect([22m[31melement[39m[2m).not.toBeInTheDocument()[22m
+
+[31mexpected document not to contain element, found <div
+  data-testid="editor"
+/> instead[39m
+ ❯ tests/memo-view-archived.test.tsx:80:48
+     78|     doubleClickText();
+     79|     act(() => ref.current?.openEditor());
+     80|     expect(screen.queryByTestId("editor")).not.toBeInTheDocument();
+       |                                                ^
+     81|   });
+     82|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  tests/memo-view-archived.test.tsx > an archived memo's card, for its creator > offers no drawing edit or image annotation
+ FAIL  tests/memo-view-archived.test.tsx > an archived memo's card, for its instance admin > offers no drawing edit or image annotation
+Error: [2mexpect([22m[31melement[39m[2m).toHaveAttribute([22m[32m[32m"data-can-edit"[32m[39m[2m, [22m[32m[32m"false"[32m[39m[2m) // element.getAttribute("data-can-edit") === "false"[22m
+
+Expected the element to have attribute:
+[32m  data-can-edit="false"[39m
+Received:
+[31m  data-can-edit="true"[39m
+ ❯ tests/memo-view-archived.test.tsx:85:43
+     83|   it("offers no drawing edit or image annotation", async () => {
+     84|     renderCard(State.ARCHIVED);
+     85|     expect(screen.getByTestId("gallery")).toHaveAttribute("data-can-ed…
+       |                                           ^
+     86|     fireEvent.click(screen.getByTestId("gallery"));
+     87|     expect(await screen.findByTestId("viewer")).toHaveAttribute("data-…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  tests/memo-view-archived.test.tsx > an archived memo's card, for its creator > closes an open editor when the memo is archived
+ FAIL  tests/memo-view-archived.test.tsx > an archived memo's card, for its instance admin > closes an open editor when the memo is archived
+Error: [2mexpect([22m[31melement[39m[2m).not.toBeInTheDocument()[22m
+
+[31mexpected document not to contain element, found <div
+  data-testid="editor"
+/> instead[39m
+ ❯ tests/memo-view-archived.test.tsx:95:48
+     93|     expect(screen.getByTestId("editor")).toBeInTheDocument();
+     94|     setState(State.ARCHIVED);
+     95|     expect(screen.queryByTestId("editor")).not.toBeInTheDocument();
+       |                                                ^
+     96|   });
+     97|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+
+ Test Files  3 failed (3)
+      Tests  10 failed | 26 passed (36)
+   Start at  13:29:47
+   Duration  5.61s (tests 41%, import 28%, environment 19%, transform 6%, setup 6%)
+

@@ -1,0 +1,65 @@
+ WARN  Unsupported engine: wanted: {"node":">=24"} (current: {"node":"v22.24.0","pnpm":"11.0.1"})
+
+ RUN  v5.1.2 /home/agent/workspace/web
+
+stdout | tests/zz_probe_archived.test.tsx > archived memo task checkbox is read-only
+disabled: false updateMemo calls: ["- [x] Task"]
+
+ ❯ tests/zz_probe_archived.test.tsx (1 test | 1 failed) 278ms
+   × archived memo task checkbox is read-only 278ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/zz_probe_archived.test.tsx > archived memo task checkbox is read-only
+AssertionError: expected "vi.fn()" to not be called at all, but actually been called 1 times
+
+Received:
+
+  1st vi.fn() call:
+
+    Array [
+      Object {
+        "memo": Object {
+          "$typeName": "memos.api.Memo",
+          "attachments": Array [],
+          "commentCount": 0,
+          "content": "- [x] Task",
+          "creator": "",
+          "name": "memos/1",
+          "pinned": false,
+          "reactions": Array [],
+          "relations": Array [],
+          "snippet": "",
+          "state": 0,
+          "tags": Array [],
+          "visibility": 0,
+        },
+        "updateMask": Object {
+          "$typeName": "google.protobuf.FieldMask",
+          "paths": Array [
+            "content",
+            "update_time",
+          ],
+        },
+      },
+    ]
+
+
+Number of calls: 1
+
+ ❯ tests/zz_probe_archived.test.tsx:45:30
+     43|   await new Promise((r) => setTimeout(r, 200));
+     44|   console.log("disabled:", box.disabled, "updateMemo calls:", JSON.str…
+     45|   expect(api.updateMemo).not.toHaveBeenCalled();
+       |                              ^
+     46| });
+     47|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  13:20:07
+   Duration  4.22s (transform 37%, import 32%, environment 18%, tests 7%, setup 7%)
+
