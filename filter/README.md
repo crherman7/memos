@@ -91,6 +91,13 @@ stmt, _ := engine.CompileToStatement(ctx, `has_task_list && visibility == "PUBLI
   metacharacters (`%`, `_`, `\`) escaped. Available on scalar string fields whose
   schema sets `SupportsContains` (memo `content`; attachment `filename`,
   `mime_type`).
+- **Markdown Escapes** — on a field whose schema sets `Markdown` (memo
+  `content`), the three functions above match the source *or* the source with
+  its CommonMark backslash escapes removed, so `[urgent]` finds content stored
+  as `\[urgent\]`. A negated match therefore excludes on either form. Entities,
+  formatting markers, `matches()` and `size()` use the source only. SQLite uses
+  `memos_markdown_unescape` from `store/db/sqlite/functions.go`; MySQL and
+  PostgreSQL use nested `REPLACE` calls.
 - **Regex** — `field.matches("pattern")` renders to `~` (Postgres) or `REGEXP`
   (MySQL/SQLite). SQLite uses a Go-backed `regexp` function registered in
   `store/db/sqlite/functions.go`. Patterns are validated at compile time against

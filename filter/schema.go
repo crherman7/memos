@@ -66,14 +66,17 @@ type RelatedRows struct {
 
 // Field captures the schema metadata for an exposed CEL identifier.
 type Field struct {
-	Name                 string
-	Kind                 FieldKind
-	Type                 FieldType
-	Column               Column
-	JSONPath             []string
-	Related              *RelatedRows
-	AliasFor             string
-	SupportsContains     bool
+	Name             string
+	Kind             FieldKind
+	Type             FieldType
+	Column           Column
+	JSONPath         []string
+	Related          *RelatedRows
+	AliasFor         string
+	SupportsContains bool
+	// Markdown marks a text field holding Markdown source, so that text
+	// matching also reads it without its backslash escapes.
+	Markdown             bool
 	Expressions          map[DialectName]string
 	AllowedComparisonOps map[ComparisonOperator]bool
 	// Nullable marks a scalar whose SQL expression is NULL on some rows, such as
@@ -120,6 +123,7 @@ func NewSchema() Schema {
 			Type:             FieldTypeString,
 			Column:           Column{Table: "memo", Name: "content"},
 			SupportsContains: true,
+			Markdown:         true,
 			Expressions:      map[DialectName]string{},
 		},
 		// The memo's own resource name, so a caller can fetch a known set of memos

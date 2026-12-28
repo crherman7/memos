@@ -180,7 +180,7 @@ func TestCompileContainsEscapesLikeWildcards(t *testing.T) {
 	// The % and _ in the value must be escaped so they are matched literally,
 	// and SQLite needs an explicit ESCAPE clause.
 	require.Contains(t, stmt.SQL, `ESCAPE '\'`)
-	require.Equal(t, []any{`%50\%\_off%`}, stmt.Args)
+	requireSourceAndShownPattern(t, `%50\%\_off%`, stmt.Args, DialectSQLite)
 }
 
 func TestRenderTagMembershipIsExactPerDialect(t *testing.T) {
@@ -556,6 +556,14 @@ func selectMemoIDs(t *testing.T, db *sql.DB, stmt Statement) []int {
 // behavioral tests in store/test by asserting MySQL/Postgres SQL generation).
 // =============================================================================
 
+// requireSourceAndShownPattern checks that a content match binds the pattern
+// first for the source operand and last for the unescaped one.
+func requireSourceAndShownPattern(t *testing.T, pattern string, args []any, dialect DialectName) {
+	t.Helper()
+	require.Equal(t, pattern, args[0], "dialect %s", dialect)
+	require.Equal(t, pattern, args[len(args)-1], "dialect %s", dialect)
+}
+
 func TestRenderStartsWithPerDialect(t *testing.T) {
 	t.Parallel()
 
@@ -576,7 +584,7 @@ func TestRenderStartsWithPerDialect(t *testing.T) {
 		for _, frag := range tc.fragments {
 			require.Contains(t, stmt.SQL, frag, "dialect %s", tc.dialect)
 		}
-		require.Equal(t, []any{"TODO%"}, stmt.Args, "dialect %s", tc.dialect)
+		requireSourceAndShownPattern(t, "TODO%", stmt.Args, tc.dialect)
 	}
 }
 
@@ -598,12 +606,12 @@ func TestRenderEndsWithPerDialect(t *testing.T) {
 		stmt, err := engine.CompileToStatement(context.Background(), `content.endsWith(".md")`, RenderOptions{Dialect: tc.dialect})
 		require.NoError(t, err, tc.dialect)
 		require.Contains(t, stmt.SQL, tc.fragment, "dialect %s", tc.dialect)
-		require.Equal(t, []any{"%.md"}, stmt.Args, "dialect %s", tc.dialect)
+		requireSourceAndShownPattern(t, "%.md", stmt.Args, tc.dialect)
 
 		// A trailing newline in the suffix is ignored, like the one on the content.
 		stmt, err = engine.CompileToStatement(context.Background(), `content.endsWith(".md\n")`, RenderOptions{Dialect: tc.dialect})
 		require.NoError(t, err, tc.dialect)
-		require.Equal(t, []any{"%.md"}, stmt.Args, "dialect %s", tc.dialect)
+		requireSourceAndShownPattern(t, "%.md", stmt.Args, tc.dialect)
 	}
 }
 
@@ -665,7 +673,7 @@ func TestRenderTextMatchEscaping(t *testing.T) {
 	// Both % and _ in the value must be escaped so they match literally.
 	stmt, err := engine.CompileToStatement(context.Background(), `content.contains("a%b_c")`, RenderOptions{Dialect: DialectSQLite})
 	require.NoError(t, err)
-	require.Equal(t, []any{`%a\%b\_c%`}, stmt.Args)
+	requireSourceAndShownPattern(t, `%a\%b\_c%`, stmt.Args, DialectSQLite)
 }
 
 func TestRenderAllRejectsUnsupportedPredicate(t *testing.T) {
@@ -1123,4 +1131,93 @@ func TestAttachmentMemoIDNullSafe(t *testing.T) {
 	require.Equal(t, []int{2, 3}, queryIDs(`!(memo_id in [1])`))
 	require.Equal(t, []int{3}, queryIDs(`memo_id == null`))
 	require.Equal(t, []int{1, 2}, queryIDs(`memo_id != null`))
+}
+
+func TestRenderContentMatchReadsMarkdownAsShownPerDialect(t *testing.T) {
+	t.Parallel()
+
+	engine, err := NewEngine(NewSchema())
+	require.NoError(t, err)
+
+	cases := []struct {
+		dialect   DialectName
+		fragments []string
+	}{
+		{DialectSQLite, []string{
+			"memos_unicode_lower(`memo`.`content`) LIKE",
+			" OR memos_unicode_lower(memos_markdown_unescape(`memo`.`content`)) LIKE",
+		}},
+		{DialectMySQL, []string{"(`memo`.`content` LIKE ? OR REPLACE(REPLACE(", "REPLACE(`memo`.`content`, ?, ?)"}},
+		{DialectPostgres, []string{"(memo.content ILIKE $1 OR REPLACE(REPLACE(", "REPLACE(memo.content, $2, $3)"}},
+	}
+	for _, tc := range cases {
+		stmt, err := engine.CompileToStatement(context.Background(), `content.contains("[a]")`, RenderOptions{Dialect: tc.dialect})
+		require.NoError(t, err, tc.dialect)
+		for _, frag := range tc.fragments {
+			require.Contains(t, stmt.SQL, frag, "dialect %s", tc.dialect)
+		}
+		if tc.dialect == DialectSQLite {
+			require.Equal(t, []any{"%[a]%", "%[a]%"}, stmt.Args)
+			continue
+		}
+
+		// The source pattern, the escaped backslash set aside, one pair for each
+		// other punctuation character, the backslash restored, then the pattern.
+		require.Len(t, stmt.Args, 1+2*33+1, "dialect %s", tc.dialect)
+		require.Equal(t, []any{"%[a]%", `\\`, "\x01"}, stmt.Args[:3], "dialect %s", tc.dialect)
+		require.Equal(t, []any{"\x01", `\`, "%[a]%"}, stmt.Args[len(stmt.Args)-3:], "dialect %s", tc.dialect)
+		var escaped []any
+		for i := 3; i < len(stmt.Args)-3; i += 2 {
+			require.Equal(t, `\`+stmt.Args[i+1].(string), stmt.Args[i], "dialect %s", tc.dialect)
+			escaped = append(escaped, stmt.Args[i+1])
+		}
+		require.Len(t, escaped, 31, "dialect %s", tc.dialect)
+		if tc.dialect == DialectPostgres {
+			require.Contains(t, stmt.SQL, fmt.Sprintf("ILIKE $%d)", len(stmt.Args)))
+		}
+	}
+}
+
+func TestRenderTextMatchKeepsOtherFieldsRaw(t *testing.T) {
+	t.Parallel()
+
+	engine, err := NewEngine(NewAttachmentSchema())
+	require.NoError(t, err)
+
+	for _, dialect := range []DialectName{DialectSQLite, DialectMySQL, DialectPostgres} {
+		for _, filter := range []string{`filename.contains("[a]")`, `mime_type.startsWith("[a]")`} {
+			stmt, err := engine.CompileToStatement(context.Background(), filter, RenderOptions{Dialect: dialect})
+			require.NoError(t, err, dialect)
+			require.NotContains(t, stmt.SQL, "REPLACE", "dialect %s", dialect)
+			require.NotContains(t, stmt.SQL, "memos_markdown_unescape", "dialect %s", dialect)
+			require.Len(t, stmt.Args, 1, "dialect %s", dialect)
+		}
+	}
+}
+
+// The REPLACE chain for MySQL and PostgreSQL uses only functions SQLite also
+// has, so SQLite can check what it computes.
+func TestMarkdownUnescapeReplaceChain(t *testing.T) {
+	t.Parallel()
+
+	db, err := sql.Open("sqlite", ":memory:")
+	require.NoError(t, err)
+	defer db.Close()
+
+	r := newRenderer(NewSchema(), RenderOptions{Dialect: DialectMySQL})
+	// SQLite numbers each bare placeholder after ?1, which takes the input.
+	expr := r.unescapeMarkdown("?1")
+	for source, shown := range map[string]string{
+		`\[urgent\]`:      `[urgent]`,
+		`x \<div> \~5`:    `x <div> ~5`,
+		`a \\[b`:          `a \[b`,
+		`a \\\[b`:         `a \[b`,
+		`\\\\[`:           `\\[`,
+		`C:\new\1 \ end\`: `C:\new\1 \ end\`,
+		"\\!\\\"\\#\\$\\%\\&\\'\\(\\)\\*\\+\\,\\-\\.\\/\\:\\;\\<\\=\\>\\?\\@\\[\\]\\^\\_\\`\\{\\|\\}\\~": "!\"#$%&'()*+,-./:;<=>?@[]^_`{|}~",
+	} {
+		var got string
+		require.NoError(t, db.QueryRow("SELECT "+expr, append([]any{source}, r.args...)...).Scan(&got))
+		require.Equal(t, shown, got, source)
+	}
 }
